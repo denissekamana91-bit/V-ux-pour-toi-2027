@@ -15,7 +15,5 @@ services:
         value: 3.12.8
       - key: DATABASE_PATH
         value: /var/data/wishes.sqlite3
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
       - key: GEMINI_API_KEY
         sync: false

@@ -158,7 +158,9 @@ class GeminiClosingTests(unittest.TestCase):
                 return json.dumps(response_data).encode("utf-8")
 
         with patch.object(gemini, "urlopen", return_value=FakeResponse()) as urlopen:
-            closing = gemini.generate_closing("Lydie", ["Prendre du temps pour moi"], api_key="test-key")
+            closing = gemini.generate_closing(
+                "Lydie", ["Prendre du temps pour moi"], api_key="test-key", model="gemini-test-flash"
+            )
 
         request = urlopen.call_args.args[0]
         prompt = json.loads(request.data)["contents"][0]["parts"][0]["text"]
@@ -183,7 +185,63 @@ class GeminiClosingTests(unittest.TestCase):
 
         with patch.object(gemini, "urlopen", return_value=FakeResponse()):
             with self.assertRaises(gemini.GeminiError):
-                gemini.generate_closing("Amina", ["Lire davantage"], api_key="test-key")
+                gemini.generate_closing(
+                    "Amina", ["Lire davantage"], api_key="test-key", model="gemini-test-flash"
+                )
+
+    def test_discovers_available_flash_model_when_configured_model_is_missing(self):
+        closing_text = (
+            "Merci pour ton énergie et tes beaux projets. Que cette année te permette "
+            "d'avancer à ton rythme et de partager de nombreux moments heureux."
+        )
+
+        class FakeResponse:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self):
+                return json.dumps(self.body).encode("utf-8")
+
+        missing_model = HTTPError(
+            "https://generativelanguage.googleapis.com/",
+            404,
+            "not found",
+            {},
+            None,
+        )
+        responses = [
+            missing_model,
+            FakeResponse({
+                "models": [
+                    {"name": "models/gemini-image-flash", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemini-3-flash-preview", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemini-2-flash", "supportedGenerationMethods": ["generateContent"]},
+                ]
+            }),
+            FakeResponse({
+                "candidates": [{
+                    "content": {"parts": [{"text": closing_text}]}
+                }]
+            }),
+        ]
+        with (
+            patch.object(gemini, "MODEL_CACHE", None),
+            patch.object(gemini, "urlopen", side_effect=responses) as urlopen,
+        ):
+            closing = gemini.generate_closing(
+                "Amina", ["Lire davantage"], api_key="test-key", model="retired-model"
+            )
+
+        self.assertIn("beaux projets", closing)
+        requests = [call.args[0] for call in urlopen.call_args_list]
+        self.assertIn("/models", requests[1].full_url)
+        self.assertIn("/models/gemini-2-flash:generateContent", requests[2].full_url)
 
     def test_api_errors_suggest_the_matching_configuration_check(self):
         cases = {
@@ -203,7 +261,9 @@ class GeminiClosingTests(unittest.TestCase):
                 )
                 with patch.object(gemini, "urlopen", side_effect=http_error):
                     with self.assertRaises(gemini.GeminiError) as raised:
-                        gemini.generate_closing("Amina", ["Lire davantage"], api_key="test-key")
+                        gemini.generate_closing(
+                            "Amina", ["Lire davantage"], api_key="test-key", model="gemini-test-flash"
+                        )
                 self.assertIn(expected_hint, str(raised.exception))
                 self.assertNotIn("test-key", str(raised.exception))
 

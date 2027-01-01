@@ -8,7 +8,7 @@ Le prénom et les résolutions sont envoyés à l'API Gemini de Google afin de g
 
 ## Lancer localement
 
-La clé Gemini est nécessaire pour créer une lettre. Dans ton terminal, définis `GEMINI_API_KEY` avec une clé obtenue dans Google AI Studio, par exemple `export GEMINI_API_KEY='ta-cle-api'`. Ne mets jamais cette clé dans les fichiers du projet ou dans Git. Le modèle peut être modifié avec `GEMINI_MODEL` (par défaut `gemini-2.5-flash`).
+La clé Gemini est nécessaire pour créer une lettre. Dans ton terminal, définis `GEMINI_API_KEY` avec une clé obtenue dans Google AI Studio, par exemple `export GEMINI_API_KEY='ta-cle-api'`. Ne mets jamais cette clé dans les fichiers du projet ou dans Git. Le site choisit automatiquement un modèle Flash disponible. `GEMINI_MODEL` reste optionnelle : si le modèle indiqué n'existe plus, le serveur recherche un modèle Flash utilisable et bascule automatiquement dessus.
 
 ```bash
 python3 app.py
@@ -24,7 +24,7 @@ Ouvrir ensuite <http://127.0.0.1:8000>.
 4. Vérifier la configuration `render.yaml` et le coût de l'instance Starter et du disque persistant avant de confirmer.
 5. Après le déploiement, ouvrir l'adresse `.onrender.com` indiquée par Render.
 
-Le disque persistant conserve les signatures de modèles et le dernier style d'animation afin de varier les lettres entre les visites. Render doit disposer de la variable secrète `GEMINI_API_KEY` pour que la génération du message final fonctionne.
+Le disque persistant conserve les signatures de modèles et le dernier style d'animation afin de varier les lettres entre les visites. Render doit disposer de la variable secrète `GEMINI_API_KEY` pour que la génération du message final fonctionne. `GEMINI_MODEL` n'est pas nécessaire ; supprime cette variable si elle contient le nom d'un modèle qui n'est plus disponible.
 
 ## Tests
 
