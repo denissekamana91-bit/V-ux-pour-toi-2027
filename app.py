@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from gemini import GeminiError, generate_closing
+from gemini import GeminiError, generate_closing, generate_details
 from texte import MessageLimitReached as TextMessageLimitReached
 from texte import generate_message as compose_message
 
@@ -17,13 +17,16 @@ DATABASE = Path(os.environ.get("DATABASE_PATH", str(ROOT / "wishes.sqlite3")))
 class SiteHandler(BaseHTTPRequestHandler):
     def send_body(self, status, body, content_type):
         encoded = body.encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(encoded)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(encoded)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(encoded)
+        except (BrokenPipeError, ConnectionResetError):
+            print("Le visiteur a quitté la page avant la réponse.", flush=True)
 
     def send_json(self, status, payload):
         self.send_body(status, json.dumps(payload, ensure_ascii=False), "application/json; charset=utf-8")
@@ -41,6 +44,8 @@ class SiteHandler(BaseHTTPRequestHandler):
             "/welcome.html": ROOT / "welcome.html",
             "/static/site.css": ROOT / "static" / "site.css",
             "/static/site.js": ROOT / "static" / "site.js",
+            "/static/film.css": ROOT / "static" / "film.css",
+            "/static/film.js": ROOT / "static" / "film.js",
         }
         asset = assets.get(path)
         if asset is None or not asset.is_file():
@@ -79,6 +84,16 @@ class SiteHandler(BaseHTTPRequestHandler):
                 payload.get("resolutions"),
                 DATABASE,
             )
+            details = generate_details(
+                result["name"], [card["resolution"] for card in result["resolutions"]]
+            )
+            if details:
+                for key in ("intro", "encouragement"):
+                    result["message"] = result["message"].replace(result[key], details[key], 1)
+                    result[key] = details[key]
+                for card, reflection in zip(result["resolutions"], details["reflections"]):
+                    result["message"] = result["message"].replace(card["reflection"], reflection, 1)
+                    card["reflection"] = reflection
             try:
                 generated_closing = generate_closing(
                     result["name"],
