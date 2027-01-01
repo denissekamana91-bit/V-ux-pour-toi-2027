@@ -14,6 +14,33 @@ class GeminiError(Exception):
     """Raised when Gemini cannot return a usable closing message."""
 
 
+def _http_error_message(status):
+    if status == 400:
+        return (
+            "Google a refusé la requête (HTTP 400). Vérifie GEMINI_MODEL et que la clé "
+            "Gemini est valide pour ce projet Google."
+        )
+    if status in (401, 403):
+        return (
+            f"Google refuse la clé ou son accès (HTTP {status}). Vérifie que GEMINI_API_KEY "
+            "est bien renseignée dans le service Render, que la clé est active et que ses "
+            "restrictions autorisent l'API Gemini."
+        )
+    if status == 404:
+        return (
+            "Le modèle Gemini demandé est introuvable (HTTP 404). Vérifie GEMINI_MODEL "
+            "dans Render ou retire cette variable pour utiliser le modèle par défaut."
+        )
+    if status == 429:
+        return (
+            "La limite ou le quota Gemini est atteint (HTTP 429). Vérifie les quotas et "
+            "la facturation du projet Google AI Studio."
+        )
+    if status >= 500:
+        return f"Le service Gemini rencontre un problème (HTTP {status}). Réessaie dans un instant."
+    return f"Google a refusé la requête Gemini (HTTP {status}). Vérifie la configuration du service."
+
+
 RELATIONSHIP_NOTES = {
     "lydie": "Sois très chaleureux et reconnaissant : remercie-la d'avoir été une très bonne sœur cette année.",
     "lydia": "Sois très chaleureux et reconnaissant : remercie-la d'avoir été une très bonne sœur cette année.",
@@ -90,9 +117,7 @@ def generate_closing(first_name, resolutions, api_key=None, model=None):
         with urlopen(request, timeout=25) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
-        if error.code == 429:
-            raise GeminiError("Gemini est momentanément très sollicité. Réessaie dans un instant.") from error
-        raise GeminiError("Gemini n'a pas pu générer le mot de fin. Vérifie la clé API.") from error
+        raise GeminiError(_http_error_message(error.code)) from error
     except (URLError, TimeoutError, socket.timeout) as error:
         raise GeminiError("Gemini est momentanément inaccessible. Réessaie dans un instant.") from error
     except (UnicodeDecodeError, json.JSONDecodeError) as error:

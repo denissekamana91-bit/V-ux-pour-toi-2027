@@ -6,6 +6,7 @@ import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 import animation
@@ -183,6 +184,28 @@ class GeminiClosingTests(unittest.TestCase):
         with patch.object(gemini, "urlopen", return_value=FakeResponse()):
             with self.assertRaises(gemini.GeminiError):
                 gemini.generate_closing("Amina", ["Lire davantage"], api_key="test-key")
+
+    def test_api_errors_suggest_the_matching_configuration_check(self):
+        cases = {
+            400: "GEMINI_MODEL",
+            403: "GEMINI_API_KEY",
+            404: "modèle Gemini",
+            429: "quota",
+        }
+        for status, expected_hint in cases.items():
+            with self.subTest(status=status):
+                http_error = HTTPError(
+                    "https://generativelanguage.googleapis.com/",
+                    status,
+                    "API error",
+                    {},
+                    None,
+                )
+                with patch.object(gemini, "urlopen", side_effect=http_error):
+                    with self.assertRaises(gemini.GeminiError) as raised:
+                        gemini.generate_closing("Amina", ["Lire davantage"], api_key="test-key")
+                self.assertIn(expected_hint, str(raised.exception))
+                self.assertNotIn("test-key", str(raised.exception))
 
 
 class ResolutionsApiTests(unittest.TestCase):
