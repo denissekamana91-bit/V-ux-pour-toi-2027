@@ -105,6 +105,27 @@ def _http_error_message(status):
     return f"Google a refusé la requête Gemini (HTTP {status}). Vérifie la configuration du service."
 
 
+def _extract_closing(payload):
+    try:
+        candidate = payload["candidates"][0]
+        parts = candidate["content"]["parts"]
+    except (KeyError, IndexError, TypeError) as error:
+        raise GeminiError("Gemini n'a pas renvoyé de mot de fin utilisable. Réessaie.") from error
+
+    closing = " ".join(
+        part["text"] for part in parts
+        if isinstance(part, dict) and isinstance(part.get("text"), str)
+    ).strip()
+    if not closing:
+        raise GeminiError("Gemini n'a pas renvoyé de mot de fin utilisable. Réessaie.")
+    closing = " ".join(closing.split())
+    if candidate.get("finishReason") == "MAX_TOKENS" or len(closing) < 50:
+        return None
+    if len(closing) > 1800 or not closing.isprintable():
+        raise GeminiError("Gemini a renvoyé un mot de fin trop long ou invalide. Réessaie.")
+    return closing
+
+
 RELATIONSHIP_NOTES = {
     "lydie": "Sois très chaleureux et reconnaissant : remercie-la d'avoir été une très bonne sœur cette année.",
     "lydia": "Sois très chaleureux et reconnaissant : remercie-la d'avoir été une très bonne sœur cette année.",
@@ -162,7 +183,7 @@ def generate_closing(first_name, resolutions, api_key=None, model=None):
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.85,
-                "maxOutputTokens": 320,
+                "maxOutputTokens": 512,
                 "responseMimeType": "text/plain",
             },
         }
@@ -170,13 +191,13 @@ def generate_closing(first_name, resolutions, api_key=None, model=None):
     if model is None:
         model = _available_flash_model(api_key)
 
-    def generate_with(selected_model):
+    def generate_with(selected_model, body=request_body):
         endpoint = (
             f"{API_ROOT}/models/{quote(selected_model, safe='')}:generateContent"
         )
         request = Request(
             endpoint,
-            data=request_body,
+            data=body,
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
@@ -206,14 +227,36 @@ def generate_closing(first_name, resolutions, api_key=None, model=None):
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
         raise GeminiError("Gemini a renvoyé une réponse illisible. Réessaie dans un instant.") from error
 
-    try:
-        closing = payload["candidates"][0]["content"]["parts"][0]["text"]
-    except (KeyError, IndexError, TypeError) as error:
-        raise GeminiError("Gemini n'a pas renvoyé de mot de fin utilisable. Réessaie.") from error
-
-    if not isinstance(closing, str):
-        raise GeminiError("Gemini n'a pas renvoyé de mot de fin utilisable. Réessaie.")
-    closing = " ".join(closing.split())
-    if not 50 <= len(closing) <= 1800 or not closing.isprintable():
-        raise GeminiError("Gemini a renvoyé un mot de fin incomplet. Réessaie.")
+    closing = _extract_closing(payload)
+    if closing is None:
+        retry_body = json.dumps(
+            {
+                "contents": [{
+                    "parts": [{
+                        "text": prompt
+                        + "\nIMPORTANT : ta dernière réponse était trop courte ou coupée. "
+                        "Réécris maintenant un paragraphe complet de 4 à 6 phrases."
+                    }]
+                }],
+                "generationConfig": {
+                    "temperature": 0.75,
+                    "maxOutputTokens": 512,
+                    "responseMimeType": "text/plain",
+                },
+            }
+        ).encode("utf-8")
+        try:
+            retry_payload = generate_with(model, retry_body)
+        except HTTPError as error:
+            raise GeminiError(_http_error_message(error.code)) from error
+        except (URLError, TimeoutError, socket.timeout) as error:
+            raise GeminiError("Gemini est momentanément inaccessible. Réessaie dans un instant.") from error
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise GeminiError("Gemini a renvoyé une réponse illisible. Réessaie dans un instant.") from error
+        closing = _extract_closing(retry_payload)
+        if closing is None:
+            raise GeminiError(
+                "Gemini a répondu trop brièvement même après une nouvelle tentative. "
+                "Réessaie dans un instant."
+            )
     return closing

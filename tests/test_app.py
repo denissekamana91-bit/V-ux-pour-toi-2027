@@ -189,6 +189,45 @@ class GeminiClosingTests(unittest.TestCase):
                     "Amina", ["Lire davantage"], api_key="test-key", model="gemini-test-flash"
                 )
 
+    def test_retries_a_short_gemini_closing_before_returning_it(self):
+        long_closing = (
+            "Merci pour ton énergie et tes beaux projets. Que cette année te permette "
+            "d'avancer à ton rythme, de prendre soin de toi et de partager de nombreux "
+            "moments heureux avec les personnes qui comptent."
+        )
+
+        class FakeResponse:
+            def __init__(self, text):
+                self.text = text
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self):
+                return json.dumps({
+                    "candidates": [{
+                        "content": {"parts": [{"text": self.text}]},
+                        "finishReason": "STOP",
+                    }]
+                }).encode("utf-8")
+
+        with patch.object(
+            gemini,
+            "urlopen",
+            side_effect=[FakeResponse("Bonne année !"), FakeResponse(long_closing)],
+        ) as urlopen:
+            closing = gemini.generate_closing(
+                "Amina", ["Lire davantage"], api_key="test-key", model="gemini-test-flash"
+            )
+
+        self.assertEqual(long_closing, closing)
+        self.assertEqual(2, urlopen.call_count)
+        retry_prompt = json.loads(urlopen.call_args.args[0].data)["contents"][0]["parts"][0]["text"]
+        self.assertIn("réponse était trop courte ou coupée", retry_prompt)
+
     def test_discovers_available_flash_model_when_configured_model_is_missing(self):
         closing_text = (
             "Merci pour ton énergie et tes beaux projets. Que cette année te permette "
