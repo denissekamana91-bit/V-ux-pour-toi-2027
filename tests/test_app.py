@@ -1,10 +1,10 @@
-import itertools
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import app
+import texte as text
 
 
 class WishGenerationTests(unittest.TestCase):
@@ -15,71 +15,94 @@ class WishGenerationTests(unittest.TestCase):
     def tearDown(self):
         self.temporary_directory.cleanup()
 
-    def test_generates_five_to_ten_wishes_and_personalizes_general_ending(self):
-        result = app.generate_message("Amina", "Diallo", self.database)
+    def test_keeps_the_visitor_wishes_in_the_message(self):
+        wishes = [f"Mon vœu numéro {number}" for number in range(1, 7)]
+        result = text.generate_message("Amina", "Diallo", wishes, self.database)
 
-        self.assertIn(result["name"], result["message"])
-        self.assertGreaterEqual(len(result["wishes"]), 5)
-        self.assertLessEqual(len(result["wishes"]), 10)
-        self.assertEqual(len(result["wishes"]), len(set(result["wishes"])))
-        self.assertIn(result["ending"], app.GENERAL_ENDINGS)
+        self.assertEqual(wishes, result["wishes"])
         self.assertIn("Amina", result["message"])
+        self.assertIn("Diallo", result["message"])
+        for wish in wishes:
+            self.assertIn(wish, result["message"])
 
     def test_special_names_are_accent_and_punctuation_insensitive(self):
         cases = {
-            "Lydia": "sœur",
-            "Louange": "sœur",
+            "Lydie": "bonne sœur",
+            "Lydia": "bonne sœur",
+            "Louange": "bonne sœur",
             "Ephraïm": "meilleur pote",
+            "Glastone": "meilleur pote",
             "G.E.K.": "meilleur pote",
+            "Ornelia": "bonne amie",
             "Ornelle": "bonne amie",
-            "Kimia": "loin",
+            "Peace": "étais loin",
+            "Kimia": "étais loin",
+            "Manuel": "compagnon de jeux",
             "Igor": "compagnon de jeux",
         }
         for index, (first_name, expected) in enumerate(cases.items()):
             with self.subTest(first_name=first_name):
-                result = app.generate_message(
-                    first_name, "Test", self.database.parent / f"special-{index}.sqlite3"
+                result = text.generate_message(
+                    first_name, "Test", ["Mon souhait"] * 5,
+                    self.database.parent / f"special-{index}.sqlite3",
                 )
                 self.assertIn(expected, result["ending"])
 
-    def test_generates_at_least_sixty_thousand_distinct_five_wish_sequences(self):
-        sequences = itertools.combinations(range(len(app.WISHES)), 5)
-        self.assertGreaterEqual(sum(1 for _ in sequences), 60_000)
+    def test_template_library_has_more_than_sixty_thousand_combinations(self):
+        self.assertGreaterEqual(text.combination_count(), 60_000)
 
-    def test_every_opening_formats_with_both_names(self):
-        for opening in app.OPENINGS:
-            with self.subTest(opening=opening):
-                rendered = opening.format(first="Amina", last="Diallo")
-                self.assertIn("Amina", rendered)
-                self.assertIn("Diallo", rendered)
+    def test_each_next_person_gets_a_different_animation(self):
+        wishes = ["Mon souhait"] * 5
+        first = text.generate_message("Amina", "Diallo", wishes, self.database)
+        second = text.generate_message("Jean", "Dupont", wishes, self.database)
+        self.assertNotEqual(first["animation"], second["animation"])
+        self.assertIn(first["animation"], text.ANIMATIONS)
+        self.assertIn(second["animation"], text.ANIMATIONS)
 
-    def test_does_not_repeat_a_wish_sequence(self):
-        first = app.generate_message("Amina", "Diallo", self.database)
-        second = app.generate_message("Amina", "Diallo", self.database)
-        self.assertNotEqual(first["wishes"], second["wishes"])
-
-    def test_rejects_missing_names(self):
+    def test_requires_five_to_ten_wishes(self):
         with self.assertRaises(ValueError):
-            app.generate_message("", "Diallo", self.database)
+            text.generate_message("Amina", "Diallo", ["seulement un"], self.database)
+        with self.assertRaises(ValueError):
+            text.generate_message("Amina", "Diallo", ["vœu"] * 11, self.database)
 
-    def test_returns_service_error_after_all_possible_sequences_are_used(self):
+    def test_rejects_blank_wishes(self):
+        with self.assertRaises(ValueError):
+            text.generate_message("Amina", "Diallo", [""] * 5, self.database)
+
+    def test_database_never_stores_personal_names_or_user_wishes(self):
+        wishes = ["Souhait secret"] * 5
+        text.generate_message("Amina", "Diallo", wishes, self.database)
+        with sqlite3.connect(self.database) as connection:
+            tables = {
+                row[0]: [column[1] for column in connection.execute(f"PRAGMA table_info({row[0]})")]
+                for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
+            stored_data = str(connection.execute("SELECT * FROM issued_variations").fetchall())
+        columns = [column for table_columns in tables.values() for column in table_columns]
+        self.assertNotIn("Amina", stored_data)
+        self.assertNotIn("Souhait secret", stored_data)
+        self.assertNotIn("wish", str(columns))
+        self.assertNotIn("name", str(columns))
+
+    def test_reports_when_all_template_combinations_are_used(self):
         class FixedRandom:
-            @staticmethod
-            def randint(_minimum, _maximum):
-                return 5
-
-            @staticmethod
-            def sample(_population, _count):
-                return [0, 1, 2, 3, 4]
-
             @staticmethod
             def choice(sequence):
                 return sequence[0]
 
-        with patch.object(app, "WISHES", app.WISHES[:5]):
-            app.generate_message("Amina", "Diallo", self.database, rng=FixedRandom())
-            with self.assertRaises(app.MessageLimitReached):
-                app.generate_message("Amina", "Diallo", self.database, rng=FixedRandom())
+            @staticmethod
+            def randrange(_length):
+                return 0
+
+        with (
+            patch.object(text, "OPENINGS", ("Bonjour {first} {last}.",)),
+            patch.object(text, "TRANSITIONS", ("Je te souhaite :",)),
+            patch.object(text, "ENCOURAGEMENTS", ("avance à ton rythme.",)),
+            patch.object(text, "GENERAL_CLOSINGS", ("Belle année.",)),
+        ):
+            text.generate_message("Amina", "Diallo", ["Mon souhait"] * 5, self.database, rng=FixedRandom())
+            with self.assertRaises(text.MessageLimitReached):
+                text.generate_message("Amina", "Diallo", ["Mon souhait"] * 5, self.database, rng=FixedRandom())
 
 
 if __name__ == "__main__":

@@ -9,6 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from texte import MessageLimitReached as TextMessageLimitReached
+from texte import generate_message as compose_message
+
 
 ROOT = Path(__file__).resolve().parent
 HOST = os.environ.get("HOST", "0.0.0.0")
@@ -268,11 +271,16 @@ class SiteHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Le formulaire envoyé est invalide."})
             return
         try:
-            result = generate_message(payload.get("firstName"), payload.get("lastName"))
+            result = compose_message(
+                payload.get("firstName"),
+                payload.get("lastName"),
+                payload.get("wishes"),
+                DATABASE,
+            )
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
             return
-        except MessageLimitReached:
+        except TextMessageLimitReached:
             self.send_json(503, {"error": "Toutes les combinaisons de vœux ont été utilisées."})
             return
         self.send_json(200, result)
