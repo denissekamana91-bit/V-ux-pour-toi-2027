@@ -346,7 +346,7 @@ class ResolutionsApiTests(unittest.TestCase):
         self.assertIn(result["ending"], result["message"])
         generate.assert_called_once_with("Manuel", payload["resolutions"])
 
-    def test_route_surfaces_gemini_configuration_errors(self):
+    def test_route_falls_back_to_local_text_when_gemini_fails(self):
         payload = {
             "firstName": "Amina",
             "lastName": "Test",
@@ -366,8 +366,8 @@ class ResolutionsApiTests(unittest.TestCase):
             response = connection.getresponse()
             result = json.loads(response.read())
 
-        self.assertEqual(503, response.status)
-        self.assertEqual("Clé Gemini manquante.", result["error"])
+        self.assertEqual(200, response.status)
+        self.assertIn(result["ending"], result["message"])
 
 
 if __name__ == "__main__":
