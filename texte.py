@@ -277,28 +277,56 @@ SPECIAL_CLOSINGS = {
     ),
 }
 
-SPECIAL_FINAL_LINES = (
-    "Je te souhaite une année douce, avec plein de raisons de sourire.",
-    "J'espère qu'on partagera encore de beaux souvenirs cette année.",
-    "Tu pourras toujours compter sur mon amitié.",
-    "Que les prochains mois nous réservent de bons moments ensemble.",
-    "Merci d'être une personne si précieuse pour moi.",
-    "Je te souhaite de réussir tout ce qui te tient à cœur.",
-    "Que cette année t'apporte de belles surprises et beaucoup de joie.",
-    "J'espère que chaque mois t'apportera quelque chose de bon.",
-    "À tous les fous rires et les beaux moments à venir.",
-    "Je serai toujours heureux de te voir avancer et t'épanouir.",
-    "Que tu te sentes entouré et apprécié, aujourd'hui et toute l'année.",
-    "Je pense fort à toi et te souhaite le meilleur.",
-    "J'espère qu'on pourra encore se soutenir et s'encourager.",
-    "Prends soin de toi : tu comptes beaucoup pour moi.",
-    "Que tes rêves prennent leur temps et trouvent leur chemin.",
-    "Une nouvelle année, et encore plein de choses à partager.",
-    "Je te souhaite une année remplie de paix et de petits bonheurs.",
-    "Ta présence dans ma vie est un vrai cadeau.",
-    "Que la suite soit belle pour toi, un jour à la fois.",
-    "Avec affection, je te souhaite le meilleur pour cette année.",
+CLOSING_LINKS = (
+    "J'ai une pensée particulière pour cette envie : « {resolution} ».",
+    "Parmi tes projets, « {resolution} » mérite que tu y croies.",
+    "Quand tu avanceras sur « {resolution} », prends le temps d'en être fier.",
+    "Pour « {resolution} », chaque petit pas aura sa valeur.",
+    "J'ai hâte de savoir où te mènera « {resolution} ».",
+    "« {resolution} » peut être un très beau point de départ.",
+    "Je t'encourage de tout cœur pour « {resolution} ».",
+    "En lisant « {resolution} », on sent que tu as envie d'avancer.",
+    "Garde « {resolution} » près de toi, même les jours plus lents.",
+    "Que « {resolution} » t'apporte de la joie autant que des progrès.",
 )
+
+CLOSING_SUPPORT = (
+    "Avance à ton rythme, sans te comparer.",
+    "Si tu trébuches, tu pourras toujours recommencer.",
+    "Tu as en toi plus de ressources que tu ne le crois.",
+    "N'hésite pas à demander un coup de main quand il le faut.",
+    "La patience sera une belle alliée.",
+    "Fête aussi les petites victoires.",
+    "Reste indulgent envers toi-même.",
+    "Fais confiance à ta façon de faire.",
+    "Un effort discret reste un vrai effort.",
+    "Laisse-toi le temps d'apprendre en chemin.",
+)
+
+CLOSING_WISHES = (
+    "Que 2027 t'offre la paix et de beaux sourires.",
+    "Je te souhaite une année pleine de courage et de joie.",
+    "Que les prochains mois te réservent de belles surprises.",
+    "Bonne et heureuse année 2027 !",
+    "Que cette année te ressemble et te rende heureux.",
+    "Je te souhaite la santé, la confiance et de bons moments.",
+    "Que chaque saison t'apporte une raison de sourire.",
+    "Que tes efforts portent de beaux fruits cette année.",
+    "Je te souhaite une année douce et lumineuse.",
+    "Que 2027 ouvre devant toi de belles portes.",
+)
+
+def local_closing(first_name, resolutions, thanks_index, rng=RANDOM):
+    """Mot de fin composé sur place, utilisé quand Gemini ne répond pas."""
+    thanks = SPECIAL_CLOSINGS.get(normalize_name(first_name), GENERAL_CLOSINGS[thanks_index])
+    resolution = rng.choice(resolutions).rstrip(" .!?")
+    return " ".join((
+        thanks,
+        rng.choice(CLOSING_LINKS).format(resolution=resolution),
+        rng.choice(CLOSING_SUPPORT),
+        rng.choice(CLOSING_WISHES),
+    ))
+
 
 class MessageLimitReached(Exception):
     pass
@@ -385,12 +413,7 @@ def generate_message(first_name, last_name, resolutions, database, rng=RANDOM):
         else:
             raise MessageLimitReached
 
-    normalized_first = normalize_name(first_name)
-    closing = SPECIAL_CLOSINGS.get(normalized_first)
-    if closing is None:
-        closing = GENERAL_CLOSINGS[selection[3]]
-    else:
-        closing = f"{closing} {SPECIAL_FINAL_LINES[selection[3]]}"
+    closing = local_closing(first_name, resolutions, selection[3], rng)
 
     opening = OPENINGS[selection[0]].format(first=first_name, last=last_name)
     transition = TRANSITIONS[selection[1]]
