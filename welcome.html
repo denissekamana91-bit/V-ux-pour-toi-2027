@@ -59,6 +59,7 @@
               </div>
               <button class="add-wish" id="add-wish-button" type="button">Ajouter une résolution</button>
             </section>
+            <p class="privacy-note">Ton prénom et tes résolutions sont envoyés à Gemini pour rédiger le mot de fin. Ils ne sont pas enregistrés par ce site.</p>
             <p class="error" id="form-error" role="alert"></p>
             <button class="button" id="submit-button" type="submit">Créer ma lettre personnalisée</button>
           </form>
@@ -70,16 +71,32 @@
           <p class="to-line">Pour <span id="result-name"></span></p>
           <h1 class="result-title">Tes résolutions,<br><em>et la suite.</em></h1>
           <p class="result-intro" id="result-intro"></p>
-          <div class="resolution-cards" id="resolution-cards"></div>
           <p class="final-encouragement" id="final-encouragement"></p>
-          <div class="closing">
-            <span class="closing-label">Et un mot de ma part</span>
-            <p id="result-ending"></p>
+          <div class="resolution-flow" id="resolution-flow">
+            <svg class="resolution-trail" id="resolution-trail" aria-hidden="true"></svg>
+            <div class="resolution-cards" id="resolution-cards"></div>
           </div>
-          <p class="signature">Avec toute mon amitié,<br><strong>Hervé SEKAMANA</strong></p>
-          <button class="button button-outline" id="copy-button" type="button">Copier ma lettre</button>
-          <p class="copy-status" id="copy-status" aria-live="polite"></p>
-          <button class="text-button another-button" id="another-button" type="button">Écrire une autre lettre</button>
+          <section class="envelope-stage" id="envelope-stage" hidden aria-labelledby="envelope-prompt">
+            <p class="envelope-prompt" id="envelope-prompt">Un dernier mot t'attend ici</p>
+            <button class="envelope" id="envelope-button" type="button" aria-expanded="false" aria-controls="envelope-letter">
+              <span class="envelope-back" aria-hidden="true"></span>
+              <span class="envelope-letter-preview" aria-hidden="true">Pour toi, avec toute mon amitié</span>
+              <span class="envelope-flap" aria-hidden="true"></span>
+              <span class="envelope-front" aria-hidden="true"></span>
+              <span class="envelope-seal" aria-hidden="true">H</span>
+              <span class="envelope-action">Ouvrir mon enveloppe</span>
+            </button>
+            <div class="envelope-letter" id="envelope-letter" hidden>
+              <div class="closing">
+                <span class="closing-label">Et un mot de ma part</span>
+                <p id="result-ending"></p>
+              </div>
+              <p class="signature">Avec toute mon amitié,<br><strong>Hervé SEKAMANA</strong></p>
+              <button class="button button-outline" id="copy-button" type="button">Copier ma lettre</button>
+              <p class="copy-status" id="copy-status" aria-live="polite"></p>
+            </div>
+          </section>
+          <button class="text-button another-button" id="another-button" type="button" hidden>Écrire une autre lettre</button>
         </section>
       </section>
 

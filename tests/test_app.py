@@ -1,10 +1,16 @@
 import sqlite3
+import json
 import tempfile
+import threading
 import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
 import animation
+import app
+import gemini
 import texte as text
 
 
@@ -116,6 +122,130 @@ class WishGenerationTests(unittest.TestCase):
         self.assertEqual("health", text.resolution_category("Faire plus de sport"))
         self.assertEqual("learning", text.resolution_category("Lire plus de livres"))
         self.assertEqual("general", text.resolution_category("Trouver mon propre équilibre"))
+
+
+class GeminiClosingTests(unittest.TestCase):
+    def test_requires_an_api_key_before_making_a_request(self):
+        with patch.dict("os.environ", {}, clear=True), patch.object(gemini, "urlopen") as request:
+            with self.assertRaises(gemini.GeminiError):
+                gemini.generate_closing("Lydie", ["Prendre du temps pour moi"])
+        request.assert_not_called()
+
+    def test_accented_and_punctuated_special_names_match_their_closing_rules(self):
+        self.assertIn("meilleur pote", gemini._relationship_note("Ephraïm"))
+        self.assertIn("meilleur pote", gemini._relationship_note("G.E.K."))
+        self.assertIn("compagne de rire", gemini._relationship_note("Ornelle"))
+
+    def test_sends_resolution_context_and_special_name_guidance_to_gemini(self):
+        response_data = {
+            "candidates": [{
+                "content": {
+                    "parts": [{"text": "Merci d'être une sœur si précieuse. Je te souhaite une année pleine de joie."}]
+                }
+            }]
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            @staticmethod
+            def read():
+                return json.dumps(response_data).encode("utf-8")
+
+        with patch.object(gemini, "urlopen", return_value=FakeResponse()) as urlopen:
+            closing = gemini.generate_closing("Lydie", ["Prendre du temps pour moi"], api_key="test-key")
+
+        request = urlopen.call_args.args[0]
+        prompt = json.loads(request.data)["contents"][0]["parts"][0]["text"]
+        self.assertIn("une très bonne sœur", prompt)
+        self.assertIn("Prendre du temps pour moi", prompt)
+        self.assertNotIn('"nom"', prompt)
+        self.assertIn("sœur si précieuse", closing)
+        self.assertEqual("test-key", request.get_header("X-goog-api-key"))
+        self.assertNotIn("test-key", request.full_url)
+
+    def test_rejects_an_empty_gemini_response(self):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            @staticmethod
+            def read():
+                return b'{"candidates":[]}'
+
+        with patch.object(gemini, "urlopen", return_value=FakeResponse()):
+            with self.assertRaises(gemini.GeminiError):
+                gemini.generate_closing("Amina", ["Lire davantage"], api_key="test-key")
+
+
+class ResolutionsApiTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.database = Path(self.temporary_directory.name) / "wishes.sqlite3"
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), app.SiteHandler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+        self.temporary_directory.cleanup()
+
+    def test_route_uses_gemini_closing_in_the_returned_letter(self):
+        payload = {
+            "firstName": "Manuel",
+            "lastName": "Test",
+            "resolutions": [f"Résolution {number}" for number in range(1, 6)],
+        }
+        with (
+            patch.object(app, "DATABASE", self.database),
+            patch.object(app, "generate_closing", return_value="Mon mot final rédigé par Gemini.") as generate,
+        ):
+            connection = HTTPConnection("127.0.0.1", self.server.server_port)
+            connection.request(
+                "POST",
+                "/api/resolutions",
+                json.dumps(payload),
+                {"Content-Type": "application/json"},
+            )
+            response = connection.getresponse()
+            result = json.loads(response.read())
+
+        self.assertEqual(200, response.status)
+        self.assertEqual("Mon mot final rédigé par Gemini.", result["ending"])
+        self.assertIn(result["ending"], result["message"])
+        generate.assert_called_once_with("Manuel", payload["resolutions"])
+
+    def test_route_surfaces_gemini_configuration_errors(self):
+        payload = {
+            "firstName": "Amina",
+            "lastName": "Test",
+            "resolutions": [f"Résolution {number}" for number in range(1, 6)],
+        }
+        with (
+            patch.object(app, "DATABASE", self.database),
+            patch.object(app, "generate_closing", side_effect=gemini.GeminiError("Clé Gemini manquante.")),
+        ):
+            connection = HTTPConnection("127.0.0.1", self.server.server_port)
+            connection.request(
+                "POST",
+                "/api/resolutions",
+                json.dumps(payload),
+                {"Content-Type": "application/json"},
+            )
+            response = connection.getresponse()
+            result = json.loads(response.read())
+
+        self.assertEqual(503, response.status)
+        self.assertEqual("Clé Gemini manquante.", result["error"])
 
 
 if __name__ == "__main__":

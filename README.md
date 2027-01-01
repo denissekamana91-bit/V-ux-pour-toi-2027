@@ -2,11 +2,13 @@
 
 Un site personnel à thème nocturne. La personne saisit son prénom et son nom séparément, puis écrit entre 5 et 10 résolutions qu'elle souhaite prendre. Chaque résolution devient une carte animée accompagnée d'une réflexion et d'une suggestion adaptée à son sujet. La lettre finale est plus développée, avec un encouragement et un mot personnel.
 
-`texte.py` compose le message à partir des résolutions rédigées par la personne et d'une bibliothèque de formulations. `animation.py` attribue à chaque visiteur une séquence de cartes et une animation de fin différentes de celles de la visite précédente. L'écran d'accueil accueille la personne avec un feu d'artifice en arrière-plan. Les prénoms spéciaux déclenchent toujours les mots de fin dédiés : Lydie, Lydia, Louange, Ephraïm, Glastone, G.E.K., Ornelia, Ornelle, Peace, Kimia, Manuel et Igor.
+`texte.py` compose les réflexions et suggestions des résolutions. Le paragraphe personnel final est généré par Gemini côté serveur, à partir du prénom et des résolutions, avec des consignes spéciales pour Lydie, Lydia, Louange, Ephraïm, Glastone, G.E.K., Ornelia, Ornelle, Peace, Kimia, Manuel et Igor. Chaque carte apparaît avec sa propre animation décalée ; un trait lumineux relie ensuite les résolutions avant que la personne puisse ouvrir l'enveloppe contenant le mot final.
 
-Il n'y a pas d'IA générative : les suggestions et les textes d'accompagnement sont écrits à l'avance et assemblés autour des résolutions de la personne. Le serveur ne sauvegarde ni les noms ni les résolutions ; la base ne conserve que des signatures de modèles et le choix d'animation précédent.
+Le prénom et les résolutions sont envoyés à l'API Gemini de Google afin de générer le mot de fin ; le nom de famille n'est pas transmis. Ces données ne sont pas sauvegardées par le site. La base conserve uniquement des signatures de modèles et le choix d'animation précédent.
 
 ## Lancer localement
+
+La clé Gemini est nécessaire pour créer une lettre. Dans ton terminal, définis `GEMINI_API_KEY` avec une clé obtenue dans Google AI Studio, par exemple `export GEMINI_API_KEY='ta-cle-api'`. Ne mets jamais cette clé dans les fichiers du projet ou dans Git. Le modèle peut être modifié avec `GEMINI_MODEL` (par défaut `gemini-2.5-flash`).
 
 ```bash
 python3 app.py
@@ -18,10 +20,11 @@ Ouvrir ensuite <http://127.0.0.1:8000>.
 
 1. Dans Render, choisir **New +** puis **Blueprint**.
 2. Connecter ce dépôt GitHub.
-3. Vérifier la configuration `render.yaml` et le coût de l'instance Starter et du disque persistant avant de confirmer.
-4. Après le déploiement, ouvrir l'adresse `.onrender.com` indiquée par Render.
+3. Ajouter `GEMINI_API_KEY` comme variable d'environnement secrète du service Render, avec une clé Google AI Studio. Ne la publie pas dans le dépôt.
+4. Vérifier la configuration `render.yaml` et le coût de l'instance Starter et du disque persistant avant de confirmer.
+5. Après le déploiement, ouvrir l'adresse `.onrender.com` indiquée par Render.
 
-Le disque persistant conserve les signatures de modèles et le dernier style d'animation afin de varier les lettres entre les visites.
+Le disque persistant conserve les signatures de modèles et le dernier style d'animation afin de varier les lettres entre les visites. Render doit disposer de la variable secrète `GEMINI_API_KEY` pour que la génération du message final fonctionne.
 
 ## Tests
 

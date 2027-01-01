@@ -5,6 +5,10 @@ const submitButton = document.querySelector("#submit-button");
 const wishFields = document.querySelector("#wish-fields");
 const wishCount = document.querySelector("#wish-count");
 const addWishButton = document.querySelector("#add-wish-button");
+const envelopeStage = document.querySelector("#envelope-stage");
+const envelopeButton = document.querySelector("#envelope-button");
+const envelopeLetter = document.querySelector("#envelope-letter");
+const anotherButton = document.querySelector("#another-button");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let currentMessage = "";
 let animationFrame;
@@ -86,9 +90,74 @@ document.querySelector("#another-button").addEventListener("click", () => {
   renumberWishFields();
   error.textContent = "";
   document.body.removeAttribute("data-animation");
+  envelopeStage.hidden = true;
+  envelopeStage.classList.remove("opened");
+  envelopeButton.classList.remove("is-open");
+  envelopeButton.disabled = false;
+  envelopeButton.setAttribute("aria-expanded", "false");
+  envelopeLetter.hidden = true;
+  envelopeLetter.classList.remove("revealed");
+  anotherButton.hidden = true;
   showPanel("form-panel");
   document.querySelector("#first-name").focus();
 });
+
+function wait(milliseconds) {
+  return new Promise(resolve => window.setTimeout(resolve, milliseconds));
+}
+
+function prepareResolutionTrail() {
+  const flow = document.querySelector("#resolution-flow");
+  const svg = document.querySelector("#resolution-trail");
+  const cards = [...document.querySelectorAll("#resolution-cards .resolution-card")];
+  const height = flow.scrollHeight;
+  const centers = cards.map(card => {
+    const bounds = card.getBoundingClientRect();
+    const flowBounds = flow.getBoundingClientRect();
+    return bounds.top - flowBounds.top + bounds.height / 2;
+  });
+  svg.setAttribute("viewBox", `0 0 48 ${height}`);
+  svg.setAttribute("height", String(height));
+  svg.replaceChildren();
+
+  if (centers.length > 1) {
+    const spine = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    spine.setAttribute("d", `M 17 ${centers[0]} ${centers.slice(1).map(y => `L 17 ${y}`).join(" ")}`);
+    spine.setAttribute("pathLength", "1");
+    spine.classList.add("trail-spine");
+    svg.append(spine);
+  }
+
+  centers.forEach((y, index) => {
+    const branch = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    branch.setAttribute("d", `M 17 ${y} L 42 ${y}`);
+    branch.setAttribute("pathLength", "1");
+    branch.style.setProperty("--trail-delay", `${index * 150}ms`);
+    branch.classList.add("trail-branch");
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    node.setAttribute("cx", "17");
+    node.setAttribute("cy", String(y));
+    node.setAttribute("r", "3");
+    node.style.setProperty("--trail-delay", `${index * 150}ms`);
+    node.classList.add("trail-node");
+    svg.append(branch, node);
+  });
+  return cards.length;
+}
+
+async function revealEnvelope(cardCount) {
+  const trail = document.querySelector("#resolution-trail");
+  const lastCardDelay = Math.max(0, cardCount - 1) * 190;
+  await wait(reduceMotion.matches ? 0 : 680 + lastCardDelay);
+  trail.classList.add("is-drawing");
+  await wait(reduceMotion.matches ? 0 : 1850);
+  envelopeStage.hidden = false;
+  envelopeStage.classList.add("visible");
+  envelopeStage.scrollIntoView({
+    behavior: reduceMotion.matches ? "instant" : "smooth",
+    block: "center"
+  });
+}
 
 function starPath(context, x, y, radius, points = 5) {
   context.beginPath();
@@ -365,7 +434,7 @@ form.addEventListener("submit", async event => {
       const card = document.createElement("article");
       card.className = "resolution-card";
       card.dataset.motion = result.animation.card;
-      card.style.setProperty("--card-delay", `${index * 125}ms`);
+      card.style.setProperty("--card-delay", `${index * 190}ms`);
 
       const number = document.createElement("span");
       number.className = "resolution-number";
@@ -391,14 +460,42 @@ form.addEventListener("submit", async event => {
     }));
     document.querySelector("#copy-status").textContent = "";
     document.body.dataset.animation = result.animation.id;
+    envelopeStage.hidden = true;
+    envelopeStage.classList.remove("visible", "opened");
+    envelopeButton.classList.remove("is-open");
+    envelopeButton.disabled = false;
+    envelopeButton.setAttribute("aria-expanded", "false");
+    envelopeLetter.hidden = true;
+    envelopeLetter.classList.remove("revealed");
+    anotherButton.hidden = true;
     showPanel("result-panel");
     playEndingAnimation(result.animation.ending);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      revealEnvelope(prepareResolutionTrail());
+    }));
   } catch (requestError) {
     error.textContent = requestError.message || "Une erreur est survenue. Réessaie dans un instant.";
   } finally {
     submitButton.disabled = false;
     submitButton.textContent = "Composer mon message";
   }
+});
+
+envelopeButton.addEventListener("click", async () => {
+  if (envelopeButton.disabled) return;
+  envelopeButton.disabled = true;
+  envelopeButton.classList.add("is-open");
+  envelopeButton.setAttribute("aria-expanded", "true");
+  envelopeStage.classList.add("opened");
+  envelopeButton.querySelector(".envelope-action").textContent = "Ton enveloppe est ouverte";
+  await wait(reduceMotion.matches ? 0 : 620);
+  envelopeLetter.hidden = false;
+  envelopeLetter.classList.add("revealed");
+  envelopeLetter.scrollIntoView({
+    behavior: reduceMotion.matches ? "instant" : "smooth",
+    block: "center"
+  });
+  anotherButton.hidden = false;
 });
 
 document.querySelector("#copy-button").addEventListener("click", async () => {

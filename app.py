@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from gemini import GeminiError, generate_closing
 from texte import MessageLimitReached as TextMessageLimitReached
 from texte import generate_message as compose_message
 
@@ -78,11 +79,20 @@ class SiteHandler(BaseHTTPRequestHandler):
                 payload.get("resolutions"),
                 DATABASE,
             )
+            generated_closing = generate_closing(
+                result["name"],
+                [card["resolution"] for card in result["resolutions"]],
+            )
+            result["message"] = result["message"].replace(result["ending"], generated_closing, 1)
+            result["ending"] = generated_closing
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
             return
         except TextMessageLimitReached:
             self.send_json(503, {"error": "Toutes les combinaisons de lettres ont été utilisées."})
+            return
+        except GeminiError as error:
+            self.send_json(503, {"error": str(error)})
             return
         self.send_json(200, result)
 
