@@ -1,34 +1,42 @@
 body.filming { overflow: hidden; }
-.film { position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: 60px 18px 40vh; text-align: center;
+.film { position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: 24px 18px 60px; text-align: center;
   color: #f7f2e7; background: radial-gradient(circle at 50% 20%, hsl(var(--h) 45% 20%), #080b16 70%); }
 .film-title { font-size: 1.4rem; color: hsl(var(--h) 85% 80%); }
-.thread { position: relative; max-width: 480px; margin: 40px auto; text-align: left; }
-.thread::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 3px;
-  background: hsl(var(--h) 90% 75%); box-shadow: 0 0 10px 3px hsl(var(--h) 90% 60%); }
-.step { position: relative; margin: 0 0 90px; padding-left: 42px; animation: appear 1.1s both; }
-.step::before { content: ""; position: absolute; left: 1px; top: 4px; width: 19px; height: 19px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 22px 9px hsl(var(--h) 90% 65%); animation: pulse 1.4s infinite alternate; }
-.hint { color: hsl(var(--h) 80% 78%); }
-.motion-slide .step { animation-name: from-side; }
-.motion-float .step { animation-name: tilt; }
-.motion-soft .step { animation-name: blur-in; }
-@keyframes appear { from { opacity: 0; transform: translateY(50px); } }
-@keyframes from-side { from { opacity: 0; transform: translateX(80px); } }
-@keyframes tilt { from { opacity: 0; transform: rotate(6deg) translateY(30px); } }
-@keyframes blur-in { from { opacity: 0; filter: blur(12px); transform: scale(.85); } }
-@keyframes pulse { to { transform: scale(1.25); } }
 .film-button { display: block; margin: 18px auto; padding: 12px 28px; border: 1px solid hsl(var(--h) 80% 75%);
   border-radius: 30px; background: #111625; color: #fff; font-size: 1rem; cursor: pointer; }
-.skip { position: fixed; top: 8px; right: 12px; margin: 0; z-index: 2; }
-.stage { padding-top: 16vh; animation: from-side .9s both; }
-.mail { position: relative; width: min(300px, 85vw); height: 190px; border: 0; padding: 0; background: #2b3548;
-  cursor: pointer; perspective: 800px; box-shadow: 0 0 45px hsl(var(--h) 80% 55% / 60%); }
-.mail span { position: absolute; left: 0; right: 0; }
-.mail-paper { top: 14px; margin: 0 16px; height: 160px; padding-top: 20px; background: #f7f2e7; color: #222; z-index: 1; transition: transform 1s .5s; }
-.mail-front { bottom: 0; height: 125px; background: #3b4760; z-index: 3; clip-path: polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%); }
-.mail-flap { top: 0; height: 115px; background: #4a5773; z-index: 4; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transition: transform .6s, z-index 0s .3s; }
-.mail.open .mail-flap { transform: rotateX(180deg); z-index: 0; }
-.mail.open .mail-paper { transform: translateY(-110px); }
-.sheet { max-width: 520px; margin: 30px auto; padding: 24px 20px; border-radius: 8px; background: #f7f2e7; color: #222;
-  text-align: left; white-space: pre-wrap; line-height: 1.6; animation: appear 1s both; }
-@media (prefers-reduced-motion: reduce) { .film *, .film *::before { animation: none !important; transition: none !important; } }
+.film-button:disabled { opacity: .3; }
+.spiral { display: block; width: min(300px, 80vw, 40vh); margin: 0 auto; overflow: visible; }
+.faint, .light { fill: none; stroke: hsl(var(--h) 60% 70% / 18%); stroke-width: 3; stroke-linecap: round; }
+.light { stroke: hsl(var(--h) 95% 80%); filter: drop-shadow(0 0 6px hsl(var(--h) 95% 60%)); transition: stroke-dashoffset 1.2s ease-in-out; }
+.dot { fill: #39405a; transition: fill .4s .8s; }
+.dot.lit { fill: #fff; filter: drop-shadow(0 0 7px hsl(var(--h) 95% 65%)); }
+.dot.now { animation: pulse 1s 1s infinite alternate; }
+.step { max-width: 480px; margin: 16px auto; animation: appear .7s .5s both; }
+.hint { color: hsl(var(--h) 80% 78%); }
+.nav { display: flex; gap: 12px; justify-content: center; }
+.nav .film-button { margin: 8px 0; padding: 12px 20px; }
+@keyframes appear { from { opacity: 0; transform: translateY(30px); } }
+@keyframes pulse { to { r: 9px; } }
+.stage { padding-top: 12vh; animation: appear .9s both; }
+.mail { position: relative; display: block; width: min(320px, 88vw); height: 210px; margin: 0 auto; border: 2px solid #8a6a3d; border-radius: 6px;
+  cursor: pointer; perspective: 900px; box-shadow: 0 20px 45px #000a, inset 0 0 40px #8a5a2b88;
+  background: linear-gradient(32deg, transparent 49.6%, #8a6a3d 50%, transparent 50.6%) left bottom / 50% 60% no-repeat,
+    linear-gradient(-32deg, transparent 49.6%, #8a6a3d 50%, transparent 50.6%) right bottom / 50% 60% no-repeat, #d9bd8b; }
+.mail-name { position: absolute; bottom: 18px; left: 0; right: 0; color: #4a2f14; font: italic 1.25rem Georgia, serif; }
+.mail-flap { position: absolute; top: 0; left: 0; right: 0; height: 125px; background: linear-gradient(#c6a46d, #e3ca9a);
+  clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transition: transform .9s .8s; }
+.seal { position: absolute; top: 88px; left: calc(50% - 34px); width: 68px; height: 68px; display: grid; place-items: center; z-index: 2;
+  border-radius: 47% 53% 50% 50%; background: radial-gradient(circle at 35% 30%, #d4493f, #8c1713 60%, #55090a);
+  box-shadow: 0 4px 8px #0008, inset 0 0 0 6px #7a1210; color: #f0b9a8; font: bold 1.7rem Georgia, serif; transition: transform .8s, opacity .8s; }
+.mail.open .seal { transform: scale(1.6) rotate(25deg); opacity: 0; }
+.mail.open .mail-flap { transform: rotateX(180deg); }
+.mail.open { animation: leave .5s 1.6s forwards; }
+@keyframes leave { to { opacity: 0; transform: translateY(60px); } }
+.scroll { max-width: 520px; margin: 0 auto 24px; }
+.rod { height: 18px; margin: 0 -6px; border-radius: 9px; background: linear-gradient(#b98a52, #6b431f 60%, #3f250f); box-shadow: 0 5px 10px #0008; position: relative; z-index: 1; }
+.scroll-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 3.5s ease-in-out; }
+.scroll.unrolled .scroll-body { grid-template-rows: 1fr; }
+.scroll-inner { overflow: hidden; min-height: 0; }
+.sheet { padding: 28px 22px; text-align: left; white-space: pre-wrap; line-height: 1.7; font-family: Georgia, serif; color: #3b2712;
+  background: #ecd9ae; box-shadow: inset 0 0 45px #9a6b3066; }
+@media (prefers-reduced-motion: reduce) { .film *, .film *::before { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; } }
