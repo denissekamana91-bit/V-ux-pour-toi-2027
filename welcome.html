@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f2e9">
+    <meta name="description" content="Quelques vœux personnels pour commencer l'année. De la part de Hervé SEKAMANA.">
+    <title>Quelques mots pour toi — Hervé SEKAMANA</title>
+    <link rel="stylesheet" href="/static/site.css">
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <a class="wordmark" href="/" aria-label="Accueil">Hervé SEKAMANA</a>
+        <span class="edition">UNE PENSÉE POUR TOI</span>
+      </header>
+
+      <section class="letter" aria-live="polite">
+        <div class="letter-meta"><span>Un petit mot, simplement</span><span class="meta-line"></span></div>
+
+        <section class="panel active" id="intro-panel">
+          <h1>J'avais envie<br>d'écrire <em>quelques mots.</em></h1>
+          <p class="lead">Pas de grand discours. Juste des vœux sincères pour cette nouvelle année, de ma part.</p>
+          <button class="button" id="start-button" type="button">Lire la suite <span aria-hidden="true">→</span></button>
+        </section>
+
+        <section class="panel" id="form-panel" hidden>
+          <h1>À qui s'adresse<br><em>ce petit mot&nbsp;?</em></h1>
+          <p class="lead">Écris ton prénom et ton nom pour découvrir tes vœux.</p>
+          <form id="name-form">
+            <label for="first-name">Prénom</label>
+            <input id="first-name" name="firstName" autocomplete="given-name" maxlength="50" placeholder="Ton prénom" required>
+            <label for="last-name">Nom</label>
+            <input id="last-name" name="lastName" autocomplete="family-name" maxlength="50" placeholder="Ton nom" required>
+            <p class="error" id="form-error" role="alert"></p>
+            <button class="button" id="submit-button" type="submit">Lire mes vœux <span aria-hidden="true">→</span></button>
+          </form>
+          <button class="text-button" id="back-button" type="button">← Retour</button>
+        </section>
+
+        <section class="panel wishes-panel" id="result-panel" hidden>
+          <p class="to-line">Pour <span id="result-name"></span>,</p>
+          <h1 class="result-title">Pour cette année,<br><em>je te souhaite…</em></h1>
+          <ol class="wish-list" id="wish-list"></ol>
+          <div class="closing">
+            <span class="closing-label">Et surtout</span>
+            <p id="result-ending"></p>
+          </div>
+          <p class="signature">Avec toute mon amitié,<br><strong>Hervé</strong></p>
+          <button class="button button-outline" id="copy-button" type="button">Copier mes vœux</button>
+          <p class="copy-status" id="copy-status" aria-live="polite"></p>
+          <button class="text-button another-button" id="another-button" type="button">Écrire des vœux pour quelqu'un d'autre</button>
+        </section>
+      </section>
+
+      <footer class="footer">
+        <span>Des mots simples, de tout cœur.</span>
+        <span>Hervé SEKAMANA <span class="footer-dot">·</span> 2027</span>
+      </footer>
+    </main>
+    <script src="/static/site.js" defer></script>
+  </body>
+</html>
