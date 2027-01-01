@@ -90,6 +90,8 @@ document.querySelector("#another-button").addEventListener("click", () => {
   renumberWishFields();
   error.textContent = "";
   document.body.removeAttribute("data-animation");
+  decorate("");
+  document.querySelectorAll(".floater").forEach(item => item.remove());
   envelopeStage.hidden = true;
   envelopeStage.classList.remove("opened");
   envelopeButton.classList.remove("is-open");
@@ -110,53 +112,75 @@ function prepareResolutionTrail() {
   const flow = document.querySelector("#resolution-flow");
   const svg = document.querySelector("#resolution-trail");
   const cards = [...document.querySelectorAll("#resolution-cards .resolution-card")];
+  const top = flow.getBoundingClientRect().top;
   const height = flow.scrollHeight;
-  const centers = cards.map(card => {
+  const points = cards.map(card => {
     const bounds = card.getBoundingClientRect();
-    const flowBounds = flow.getBoundingClientRect();
-    return bounds.top - flowBounds.top + bounds.height / 2;
+    return bounds.top - top + bounds.height / 2;
   });
   svg.setAttribute("viewBox", `0 0 48 ${height}`);
   svg.setAttribute("height", String(height));
   svg.replaceChildren();
-
-  if (centers.length > 1) {
-    const spine = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    spine.setAttribute("d", `M 17 ${centers[0]} ${centers.slice(1).map(y => `L 17 ${y}`).join(" ")}`);
-    spine.setAttribute("pathLength", "1");
-    spine.classList.add("trail-spine");
-    svg.append(spine);
-  }
-
-  centers.forEach((y, index) => {
-    const branch = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    branch.setAttribute("d", `M 17 ${y} L 42 ${y}`);
-    branch.setAttribute("pathLength", "1");
-    branch.style.setProperty("--trail-delay", `${index * 150}ms`);
-    branch.classList.add("trail-branch");
-    const node = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    node.setAttribute("cx", "17");
-    node.setAttribute("cy", String(y));
-    node.setAttribute("r", "3");
-    node.style.setProperty("--trail-delay", `${index * 150}ms`);
-    node.classList.add("trail-node");
-    svg.append(branch, node);
+  let d = "M 20 0";
+  let last = 0;
+  points.forEach((y, index) => {
+    d += ` Q ${index % 2 ? 44 : -4} ${(last + y) / 2} 20 ${y}`;
+    last = y;
   });
-  return cards.length;
+  const wire = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  wire.setAttribute("d", d);
+  wire.setAttribute("pathLength", "1");
+  wire.classList.add("trail-spine");
+  svg.append(wire);
+  const bulbs = points.map(y => {
+    const bulb = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    bulb.setAttribute("cx", "20");
+    bulb.setAttribute("cy", String(y));
+    bulb.setAttribute("r", "7");
+    bulb.classList.add("bulb");
+    svg.append(bulb);
+    return bulb;
+  });
+  return { cards, bulbs, wire };
 }
 
-async function revealEnvelope(cardCount) {
-  const trail = document.querySelector("#resolution-trail");
-  const lastCardDelay = Math.max(0, cardCount - 1) * 190;
-  await wait(reduceMotion.matches ? 0 : 680 + lastCardDelay);
-  trail.classList.add("is-drawing");
-  await wait(reduceMotion.matches ? 0 : 1850);
+async function revealEnvelope({ cards, bulbs, wire }) {
+  const pause = time => wait(reduceMotion.matches ? 0 : time);
+  for (const [index, card] of cards.entries()) {
+    // Le fil s'allume jusqu'à l'ampoule, puis le message apparaît.
+    wire.style.strokeDashoffset = String(1 - (index + 1) / cards.length);
+    await pause(700);
+    if (!card.isConnected) return;
+    bulbs[index].classList.add("on");
+    card.classList.add("lit");
+    card.scrollIntoView({ behavior: reduceMotion.matches ? "instant" : "smooth", block: "center" });
+    await pause(1800);
+  }
+  if (!cards[0].isConnected) return;
   envelopeStage.hidden = false;
   envelopeStage.classList.add("visible");
-  envelopeStage.scrollIntoView({
-    behavior: reduceMotion.matches ? "instant" : "smooth",
-    block: "center"
-  });
+  envelopeStage.scrollIntoView({ behavior: reduceMotion.matches ? "instant" : "smooth", block: "center" });
+}
+
+// Chaque style d'animation a ses symboles qui flottent sur la page.
+const THEME_SYMBOLS = {
+  "stardust": "✦", "petals": "🌸", "comets": "☄️", "golden-rings": "◯",
+  "night-sky": "★", "soft-glow": "●", "falling-stars": "✨", "fireflies": "•"
+};
+
+function decorate(theme) {
+  document.querySelectorAll(".floater").forEach(item => item.remove());
+  if (reduceMotion.matches) return;
+  for (let index = 0; index < 18; index += 1) {
+    const item = document.createElement("span");
+    item.className = "floater";
+    item.setAttribute("aria-hidden", "true");
+    item.textContent = THEME_SYMBOLS[theme] || "✦";
+    item.style.left = `${Math.random() * 96}%`;
+    item.style.animationDuration = `${7 + Math.random() * 9}s`;
+    item.style.animationDelay = `${-Math.random() * 12}s`;
+    document.body.append(item);
+  }
 }
 
 function starPath(context, x, y, radius, points = 5) {
@@ -440,7 +464,7 @@ form.addEventListener("submit", async event => {
       const card = document.createElement("article");
       card.className = "resolution-card";
       card.dataset.motion = result.animation.card;
-      card.style.setProperty("--card-delay", `${index * 190}ms`);
+      card.style.setProperty("--card-delay", "0ms");
 
       const number = document.createElement("span");
       number.className = "resolution-number";
@@ -466,6 +490,7 @@ form.addEventListener("submit", async event => {
     }));
     document.querySelector("#copy-status").textContent = "";
     document.body.dataset.animation = result.animation.id;
+    decorate(result.animation.id);
     envelopeStage.hidden = true;
     envelopeStage.classList.remove("visible", "opened");
     envelopeButton.classList.remove("is-open");
@@ -475,10 +500,7 @@ form.addEventListener("submit", async event => {
     envelopeLetter.classList.remove("revealed");
     anotherButton.hidden = true;
     showPanel("result-panel");
-    playEndingAnimation(result.animation.ending);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      revealEnvelope(prepareResolutionTrail());
-    }));
+    playFilm(result);
   } catch (requestError) {
     error.textContent = requestError.message || "Une erreur est survenue. Réessaie dans un instant.";
   } finally {
