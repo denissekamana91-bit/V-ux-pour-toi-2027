@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#111625">
-    <meta name="description" content="Écris tes vœux et reçois un message personnel de Hervé SEKAMANA.">
-    <title>Quelques mots pour toi — 2027</title>
+    <meta name="description" content="Écris tes résolutions pour 2027 et transforme-les en un message personnel.">
+    <title>Mes résolutions pour 2027 — Hervé SEKAMANA</title>
+    <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/site.css">
   </head>
   <body>
@@ -15,66 +16,75 @@
     <main class="page">
       <header class="masthead">
         <a class="wordmark" href="/">HERVÉ SEKAMANA</a>
-        <span class="edition"><span class="status-dot"></span> UNE PENSÉE POUR TOI</span>
+        <span class="edition"><span class="status-dot"></span> UNE ANNÉE À TON IMAGE</span>
       </header>
 
       <section class="letter" aria-live="polite">
         <div class="letter-meta"><span class="meta-star">✳</span><span>Un petit mot, simplement</span></div>
 
         <section class="panel active" id="intro-panel">
-          <p class="overline">UNE LETTRE POUR LE NOUVEL AN</p>
-          <h1>Une année neuve.<br><em>Des mots à toi.</em></h1>
-          <p class="lead">Prends un instant. Écris les vœux qui te tiennent à cœur et je t'aiderai à en faire un petit message à garder.</p>
+          <p class="overline">UNE NOUVELLE PAGE S'OUVRE</p>
+          <h1>Ce que tu veux<br><em>faire grandir.</em></h1>
+          <p class="lead">Prends un instant pour penser à ce que tu aimerais changer, découvrir ou accomplir cette année. Tes résolutions deviendront le cœur d'un message d'encouragement rien qu'à toi.</p>
           <button class="button" id="start-button" type="button">Commencer</button>
-          <p class="note">De ma part, avec toute mon amitié.</p>
+          <p class="note">Une lettre personnelle, de la part de Hervé.</p>
         </section>
 
         <section class="panel" id="form-panel" hidden>
-          <p class="overline">TES MOTS, TON PETIT MESSAGE</p>
-          <h1>Qu'est-ce que tu<br><em>souhaites pour 2027&nbsp;?</em></h1>
-          <p class="lead">Ajoute entre 5 et 10 vœux personnels. Ils resteront dans ton message.</p>
+          <p class="overline">PRENDS LE TEMPS D'Y PENSER</p>
+          <h1>Tes projets,<br><em>tes propres mots.</em></h1>
+          <p class="lead">Écris de 5 à 10 résolutions que tu aimerais prendre cette année. Pas besoin qu'elles soient parfaites : choisis celles qui comptent pour toi.</p>
           <form id="name-form">
-            <label for="first-name">Prénom</label>
-            <input id="first-name" name="firstName" autocomplete="given-name" maxlength="50" placeholder="Ton prénom" required>
-            <label for="last-name">Nom</label>
-            <input id="last-name" name="lastName" autocomplete="family-name" maxlength="50" placeholder="Ton nom" required>
-            <div class="wishes-heading">
-              <span class="form-label">Tes vœux</span>
-              <span class="wish-count" id="wish-count">5 sur 10</span>
-            </div>
-            <div id="wish-fields">
-              <div class="wish-row"><label for="wish-1">Vœu 1</label><textarea id="wish-1" name="wish" maxlength="160" placeholder="Un souhait qui te tient à cœur…" required></textarea></div>
-              <div class="wish-row"><label for="wish-2">Vœu 2</label><textarea id="wish-2" name="wish" maxlength="160" placeholder="Quelque chose que tu aimerais vivre…" required></textarea></div>
-              <div class="wish-row"><label for="wish-3">Vœu 3</label><textarea id="wish-3" name="wish" maxlength="160" placeholder="Pour toi ou pour les personnes que tu aimes…" required></textarea></div>
-              <div class="wish-row"><label for="wish-4">Vœu 4</label><textarea id="wish-4" name="wish" maxlength="160" placeholder="Un projet, une rencontre, un moment…" required></textarea></div>
-              <div class="wish-row"><label for="wish-5">Vœu 5</label><textarea id="wish-5" name="wish" maxlength="160" placeholder="Un dernier souhait pour commencer…" required></textarea></div>
-            </div>
-            <button class="add-wish" id="add-wish-button" type="button">Ajouter un vœu</button>
+            <section class="form-section name-section" aria-labelledby="name-heading">
+              <p class="section-number">01 <span>POUR QUI</span></p>
+              <h2 id="name-heading">D'abord, ton nom</h2>
+              <div class="name-grid">
+                <div><label for="first-name">Prénom</label><input id="first-name" name="firstName" autocomplete="given-name" maxlength="50" placeholder="Ton prénom" required></div>
+                <div><label for="last-name">Nom</label><input id="last-name" name="lastName" autocomplete="family-name" maxlength="50" placeholder="Ton nom" required></div>
+              </div>
+            </section>
+            <section class="form-section resolutions-section" aria-labelledby="resolutions-heading">
+              <p class="section-number">02 <span>CE QUE TU AS ENVIE D'ACCOMPLIR</span></p>
+              <h2 id="resolutions-heading">Tes résolutions</h2>
+              <div class="wishes-heading">
+                <span class="form-label">Écris-les une par une</span>
+                <span class="wish-count" id="wish-count">5 sur 10</span>
+              </div>
+              <div id="wish-fields">
+                <div class="wish-row"><label for="resolution-1">Résolution 1</label><textarea id="resolution-1" name="resolution" maxlength="160" placeholder="Par exemple : prendre plus de temps pour moi…" required></textarea></div>
+                <div class="wish-row"><label for="resolution-2">Résolution 2</label><textarea id="resolution-2" name="resolution" maxlength="160" placeholder="Une habitude que j'aimerais commencer…" required></textarea></div>
+                <div class="wish-row"><label for="resolution-3">Résolution 3</label><textarea id="resolution-3" name="resolution" maxlength="160" placeholder="Un projet qui me tient à cœur…" required></textarea></div>
+                <div class="wish-row"><label for="resolution-4">Résolution 4</label><textarea id="resolution-4" name="resolution" maxlength="160" placeholder="Quelque chose de nouveau à découvrir…" required></textarea></div>
+                <div class="wish-row"><label for="resolution-5">Résolution 5</label><textarea id="resolution-5" name="resolution" maxlength="160" placeholder="Une intention pour cette année…" required></textarea></div>
+              </div>
+              <button class="add-wish" id="add-wish-button" type="button">Ajouter une résolution</button>
+            </section>
             <p class="error" id="form-error" role="alert"></p>
-            <button class="button" id="submit-button" type="submit">Composer mon message</button>
+            <button class="button" id="submit-button" type="submit">Créer ma lettre personnalisée</button>
           </form>
           <button class="text-button" id="back-button" type="button">Retour à l'accueil</button>
         </section>
 
         <section class="panel wishes-panel" id="result-panel" hidden>
-          <p class="overline">QUELQUES MOTS RIEN QUE POUR TOI</p>
+          <p class="overline">UNE LETTRE PERSONNELLE</p>
           <p class="to-line">Pour <span id="result-name"></span></p>
-          <h1 class="result-title">Tes vœux,<br><em>mis en mots.</em></h1>
+          <h1 class="result-title">Tes résolutions,<br><em>et la suite.</em></h1>
           <p class="result-intro" id="result-intro"></p>
-          <ol class="wish-list" id="wish-list"></ol>
+          <div class="resolution-cards" id="resolution-cards"></div>
+          <p class="final-encouragement" id="final-encouragement"></p>
           <div class="closing">
-            <span class="closing-label">Et surtout</span>
+            <span class="closing-label">Et un mot de ma part</span>
             <p id="result-ending"></p>
           </div>
           <p class="signature">Avec toute mon amitié,<br><strong>Hervé SEKAMANA</strong></p>
-          <button class="button button-outline" id="copy-button" type="button">Copier mon message</button>
+          <button class="button button-outline" id="copy-button" type="button">Copier ma lettre</button>
           <p class="copy-status" id="copy-status" aria-live="polite"></p>
-          <button class="text-button another-button" id="another-button" type="button">Composer un autre message</button>
+          <button class="text-button another-button" id="another-button" type="button">Écrire une autre lettre</button>
         </section>
       </section>
 
       <footer class="footer">
-        <span>Écris ce qui te ressemble.</span>
+        <span>Un pas à la fois, à ta façon.</span>
         <span>2027 <span class="footer-dot">·</span> Hervé SEKAMANA</span>
       </footer>
     </main>

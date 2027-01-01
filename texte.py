@@ -1,4 +1,4 @@
-"""Assemble les vœux saisis en message personnel et choisit une animation."""
+"""Compose une lettre à partir des résolutions et suggestions d'accompagnement."""
 
 import hashlib
 import json
@@ -7,6 +7,8 @@ import re
 import sqlite3
 import unicodedata
 from pathlib import Path
+
+from animation import choose_animation
 
 
 RANDOM = random.SystemRandom()
@@ -35,7 +37,7 @@ OPENINGS = (
 )
 
 TRANSITIONS = (
-    "En lisant les vœux que tu as choisis,",
+    "En repensant aux résolutions que tu as choisies,",
     "En gardant près de toi ce qui compte,",
     "Avec tes envies comme point de départ,",
     "Pour les jours faciles comme pour les jours plus longs,",
@@ -57,28 +59,142 @@ TRANSITIONS = (
     "Avec de l'indulgence pour toi-même,",
 )
 
-ENCOURAGEMENTS = (
-    "avance à ton rythme : les petits pas comptent aussi.",
-    "garde confiance, même si la suite se dévoile peu à peu.",
-    "n'oublie pas de reconnaître tout ce que tu accomplis.",
-    "autorise-toi à changer de direction si tu en ressens le besoin.",
-    "sois fier de tes efforts, pas seulement du résultat.",
-    "souviens-toi que tu n'as pas besoin de tout réussir d'un coup.",
-    "continue de faire de la place à ce qui te rend heureux.",
-    "prends soin de toi autant que tu prends soin des autres.",
-    "demande de l'aide quand il le faut : tu n'as pas à tout porter seul.",
-    "célèbre les petites victoires, elles font partie du chemin.",
-    "garde près de toi les gens qui t'encouragent à être toi-même.",
-    "essaie encore quand tu en as envie, et repose-toi quand tu en as besoin.",
-    "fais confiance à ta façon bien à toi d'avancer.",
-    "n'aie pas peur de recommencer : chaque essai t'apprend quelque chose.",
-    "rappelle-toi que les jours difficiles ne racontent pas toute ton histoire.",
-    "continue de croire en tes idées et en la personne que tu deviens.",
-    "accueille tes progrès avec bienveillance, même s'ils te semblent discrets.",
-    "garde du temps pour les choses simples qui te font du bien.",
-    "avance avec courage, sans oublier de profiter du présent.",
-    "n'oublie jamais que ta présence compte pour les personnes qui t'aiment.",
+LONG_INTROS = (
+    "Une résolution n'est pas une obligation de tout changer en une nuit. C'est une intention que tu peux faire grandir à ton rythme, avec de la patience pour les détours et de la fierté pour chaque pas.",
+    "Je te souhaite de garder ces envies près de toi sans te mettre trop de pression. Les projets importants se construisent souvent avec de petites habitudes, un peu de courage et le droit de recommencer.",
+    "Que tes résolutions te ressemblent vraiment. Elles n'ont pas besoin d'impressionner qui que ce soit : elles peuvent simplement t'aider à te rapprocher d'une vie qui te fait du bien.",
+    "Si certains jours sont plus compliqués, rappelle-toi que ralentir ne veut pas dire abandonner. Tu peux reprendre ton chemin, ajuster tes plans et continuer à croire en ce qui compte pour toi.",
+    "J'espère que tu trouveras dans cette année de belles occasions d'essayer, d'apprendre et d'évoluer. L'essentiel n'est pas d'avancer vite, mais de choisir une direction qui a du sens pour toi.",
+    "Tu as le droit de viser haut tout en avançant doucement. Chaque effort sincère, même discret, peut ouvrir la voie à quelque chose de plus grand avec le temps.",
+    "Que tu puisses accueillir les réussites avec joie et les imprévus avec indulgence. Un projet peut changer en cours de route et rester précieux malgré tout.",
+    "N'oublie pas de laisser de la place aux pauses et aux moments heureux. Prendre soin de ton énergie fait aussi partie de la réalisation de tes projets.",
+    "Je te souhaite de te sentir soutenu dans tes démarches et libre de choisir ce qui te convient. Tu n'as pas à suivre le rythme de quelqu'un d'autre.",
+    "Il y aura sûrement des étapes faciles et d'autres qui demanderont davantage de courage. Dans les deux cas, tu pourras être fier d'avoir essayé avec sincérité.",
+    "Que cette année te permette de découvrir ce qui te motive profondément. Les bonnes résolutions sont celles qui t'aident à avancer sans t'éloigner de toi-même.",
+    "Les grands changements commencent parfois par une décision toute simple répétée plusieurs fois. Je te souhaite de trouver les petits gestes qui rendent tes rêves plus proches.",
+    "Quand tu douteras, pense à tout ce que tu as déjà traversé et appris. Tu as plus de ressources en toi que tu ne le crois.",
+    "Je te souhaite une année où tu peux faire des projets, changer d'avis si nécessaire et te réjouir de chaque progrès réel.",
+    "Que tes objectifs t'apportent de l'élan plutôt que du poids. Tu peux les adapter à ta vie, à tes envies et à ton énergie du moment.",
+    "Les comparaisons ne racontent jamais toute l'histoire. Continue de construire la tienne avec patience, confiance et bienveillance.",
+    "Je te souhaite de rencontrer des personnes qui t'encouragent et de garder autour de toi ce qui nourrit tes envies.",
+    "Même un pas minuscule est un début. Sois généreux avec toi-même pendant que tu apprends à faire de la place à tes nouvelles habitudes.",
+    "Que tes efforts t'offrent non seulement des résultats, mais aussi de beaux moments et une meilleure confiance en toi.",
+    "Cette année peut être un nouveau départ, sans effacer tout ce que tu as déjà accompli. Tu pars avec ton expérience et tu peux t'en servir.",
 )
+
+ENCOURAGEMENTS = (
+    "Tu peux avancer à ton rythme : les petits pas comptent autant que les grandes décisions. Garde confiance dans ton chemin et autorise-toi à ajuster tes plans si tes envies évoluent.",
+    "N'oublie pas de reconnaître tout ce que tu accomplis. Sois fier de tes efforts, pas seulement du résultat, et prends soin de toi pendant que tu construis la suite.",
+    "Tu n'as pas besoin de tout réussir d'un coup. Essaie, apprends, recommence si tu le souhaites, et célèbre les progrès qui pourraient sembler petits aux yeux des autres.",
+    "Continue de faire de la place aux choses qui te rendent heureux. Demande du soutien quand tu en as besoin : tu n'as pas à porter seul tous les défis de l'année.",
+    "Garde près de toi les personnes qui t'encouragent à être toi-même. Leur présence, tout comme ta confiance en toi, peut t'aider à traverser les moments de doute.",
+    "Rappelle-toi que les journées compliquées ne racontent pas toute ton histoire. Fais une pause si tu en as besoin, puis reprends quand tu te sentiras prêt.",
+    "Fais confiance à ta façon bien à toi d'avancer. Tu peux changer de direction, découvrir de nouvelles envies et rester fier de tout le chemin parcouru.",
+    "Accueille tes réussites avec joie et tes erreurs avec patience. Ce que tu apprends en route compte aussi dans la personne que tu deviens.",
+    "Garde du temps pour les choses simples qui te font du bien et les gens que tu aimes. Une belle année se construit aussi dans ces instants-là.",
+    "N'oublie jamais que ta présence compte pour les personnes qui t'aiment. Offre-toi la même gentillesse et le même encouragement que tu donnes aux autres.",
+    "Même si la route prend une tournure inattendue, tu pourras toujours choisir un prochain petit pas. Fais-toi confiance et demande de l'aide quand il le faut.",
+    "Tes projets ont le droit d'évoluer avec toi. Laisse-toi la liberté d'apprendre, de faire des pauses et de trouver une manière qui te convient vraiment.",
+    "Quand tu doutes de toi, souviens-toi des fois où tu as déjà su avancer. Tu n'as pas besoin d'avoir toutes les réponses pour commencer.",
+    "Je te souhaite du courage pour les changements et de la douceur pour les jours où tu auras simplement besoin de souffler.",
+    "Prends le temps de voir tout ce que tu fais déjà. Chaque effort compte, même quand les résultats prennent du temps à apparaître.",
+    "Entoure-toi de personnes qui croient en toi et n'hésite pas à leur dire quand tu as besoin d'un peu d'encouragement.",
+    "Tu peux viser loin sans oublier de profiter du présent. Les bons moments d'aujourd'hui font aussi partie de tes réussites.",
+    "Garde confiance : tu as le droit de recommencer et de faire les choses autrement. Il n'est jamais trop tard pour choisir une nouvelle voie.",
+    "Sois patient avec tes envies et avec toi-même. Les habitudes solides se créent souvent doucement, un jour après l'autre.",
+    "Je te souhaite de rester curieux, de garder espoir et de te réjouir de chaque belle surprise rencontrée sur ton chemin.",
+)
+
+RESOLUTION_REFLECTIONS = (
+    "Tu peux transformer cette envie en une habitude toute simple, assez petite pour trouver sa place dans une vraie journée.",
+    "Essaie de te fixer un premier repère facile à atteindre. Il pourra t'aider à voir tes progrès sans te mettre trop de pression.",
+    "Tu n'as pas besoin de tout prévoir maintenant. Une première action claire peut suffire pour lancer cette idée.",
+    "Pense à ce qui pourrait te faciliter la tâche : un moment régulier, un rappel ou le soutien d'une personne de confiance.",
+    "Laisse-toi le droit d'apprendre en chemin. Une tentative imparfaite peut déjà t'apporter une bonne leçon.",
+    "Tu pourrais découper cet objectif en quelques étapes et ne penser qu'à la prochaine, plutôt qu'à tout le parcours.",
+    "Si tu rates une journée, ce n'est pas la fin de ton projet. Tu peux reprendre sans te juger et continuer à ton rythme.",
+    "Choisis une façon de mesurer tes progrès qui te motive et te rappelle le chemin déjà parcouru.",
+    "Cette résolution peut évoluer avec toi. Garde ce qui te fait du bien et ajuste le reste quand tu en ressens le besoin.",
+    "Un petit rendez-vous avec toi-même chaque semaine peut t'aider à garder cette envie présente.",
+    "Essaie de célébrer les efforts que tu fais, pas uniquement le moment où tu atteindras ton objectif.",
+    "Tu peux demander à quelqu'un de t'accompagner ou simplement de prendre de tes nouvelles de temps en temps.",
+    "Commencer doucement peut t'aider à construire une habitude durable plutôt qu'un changement trop lourd à porter.",
+    "Prends un moment pour te demander pourquoi cette résolution est importante pour toi. Cette raison pourra te guider les jours de doute.",
+    "Garde une trace de tes avancées, même très courtes : elles seront là pour te rappeler que tu progresses.",
+    "Essaie de choisir une première étape que tu pourrais commencer cette semaine, sans attendre le moment parfait.",
+    "Le repos et les imprévus font partie du parcours. Ils n'enlèvent rien à la valeur de ton intention.",
+    "Trouve une manière de rendre cette résolution agréable, pour qu'elle puisse devenir une part naturelle de ton quotidien.",
+    "Tu peux réviser ton plan quand tu en apprends davantage sur ce qui fonctionne pour toi.",
+    "Chaque fois que tu reviens à cette envie, tu lui donnes une nouvelle chance de grandir.",
+)
+
+RESOLUTION_SUGGESTIONS = {
+    "health": (
+        "Choisis un petit geste régulier pour commencer, puis augmente-le seulement si tu te sens bien.",
+        "Note un moment de la semaine où cette habitude pourrait naturellement s'intégrer à ta routine.",
+        "Essaie de t'y mettre avec une personne qui t'encourage et respecte ton rythme.",
+        "Prépare à l'avance ce qui rendra le premier pas plus simple et plus agréable.",
+        "Accorde-toi des jours de repos et remarque les progrès plutôt que de viser la perfection.",
+        "Commence par une durée courte et facile à tenir, puis ajuste selon ton énergie.",
+    ),
+    "learning": (
+        "Choisis une petite plage de temps régulière et un sujet précis pour ta première étape.",
+        "Garde une liste des choses que tu as découvertes pour voir tout ce que tu apprends.",
+        "Essaie de pratiquer quelques minutes à la fois, sans attendre de tout maîtriser.",
+        "Trouve une ressource ou une personne qui peut t'aider à démarrer.",
+        "Transforme ton objectif en une petite leçon ou un exercice à essayer cette semaine.",
+        "Mélange plusieurs façons d'apprendre pour garder ta curiosité en éveil.",
+    ),
+    "work": (
+        "Découpe ce projet en une prochaine action concrète que tu peux commencer cette semaine.",
+        "Réserve un petit créneau régulier pour avancer sans chercher à tout finir d'un coup.",
+        "Demande un retour à une personne de confiance pour t'aider à clarifier la suite.",
+        "Note tes étapes et tes progrès afin de voir ce qui fonctionne le mieux pour toi.",
+        "Commence par rassembler les informations ou les outils qui rendront le premier pas plus facile.",
+        "Fixe-toi un objectif réaliste et garde un moment pour faire le point sans te juger.",
+    ),
+    "relationships": (
+        "Envoie un petit message ou propose un moment simple à partager avec cette personne.",
+        "Choisis un moment où tu peux être disponible et vraiment à l'écoute.",
+        "Une attention régulière, même modeste, peut aider à faire vivre un lien.",
+        "Propose une activité qui vous plaît à tous les deux, sans chercher à organiser quelque chose de parfait.",
+        "Prends le temps de demander comment va l'autre et de partager aussi de tes nouvelles.",
+        "Commence par un geste chaleureux cette semaine, puis laisse la relation suivre son rythme.",
+    ),
+    "creative": (
+        "Garde un petit créneau pour créer sans chercher tout de suite à obtenir un résultat parfait.",
+        "Prépare un endroit ou un carnet où tu peux reprendre ton idée facilement.",
+        "Essaie une nouvelle technique ou un petit projet pour retrouver le plaisir de découvrir.",
+        "Partage une de tes créations avec quelqu'un qui saura t'encourager.",
+        "Commence par dix minutes et laisse-toi voir où l'inspiration te mène.",
+        "Fais une liste d'idées et choisis celle qui te donne le plus envie aujourd'hui.",
+    ),
+    "money": (
+        "Commence par noter une petite étape concrète et vérifie tes progrès chaque semaine.",
+        "Choisis un montant ou un objectif réaliste qui correspond à ta situation.",
+        "Rassemble les informations utiles avant de décider de la suite.",
+        "Si tu en ressens le besoin, demande conseil à une personne compétente et de confiance.",
+        "Avance étape par étape et ajuste ton plan quand tu comprends mieux tes priorités.",
+        "Prends un moment régulier pour voir ce qui a changé et ce qui reste à faire.",
+    ),
+    "general": (
+        "Écris une première action simple que tu pourrais entreprendre dans les prochains jours.",
+        "Choisis un moment régulier pour y consacrer un peu de temps, sans alourdir ton emploi du temps.",
+        "Demande à une personne de confiance de t'encourager ou de faire un point avec toi.",
+        "Divise cette envie en petites étapes et commence par celle qui te paraît la plus accessible.",
+        "Garde une trace de tes avancées et rappelle-toi de célébrer chacune d'elles.",
+        "Essaie une première fois, observe ce que tu ressens et adapte la suite à ta manière.",
+    ),
+}
+
+RESOLUTION_KEYWORDS = {
+    "health": ("santé", "sommeil", "sport", "forme", "bouger", "manger", "stress", "eau", "corps"),
+    "learning": ("lire", "apprendre", "étudier", "cours", "langue", "lecture", "formation", "études"),
+    "work": ("travail", "emploi", "carrière", "projet", "entreprise", "profession", "métier"),
+    "relationships": ("famille", "amis", "amitié", "amour", "appeler", "visiter", "relation", "proches"),
+    "creative": ("dessin", "musique", "écrire", "création", "instrument", "art", "photo", "danse", "cuisine"),
+    "money": ("argent", "budget", "épargne", "économiser", "finances", "dette"),
+}
 
 GENERAL_CLOSINGS = (
     "Merci d'être là et de faire partie de ma vie.",
@@ -184,18 +300,6 @@ SPECIAL_FINAL_LINES = (
     "Avec affection, je te souhaite le meilleur pour cette année.",
 )
 
-ANIMATIONS = (
-    "stardust",
-    "petals",
-    "comets",
-    "golden-rings",
-    "night-sky",
-    "soft-glow",
-    "falling-stars",
-    "fireflies",
-)
-
-
 class MessageLimitReached(Exception):
     pass
 
@@ -215,17 +319,27 @@ def clean_text(value, label, maximum):
     return value
 
 
-def clean_wishes(values):
+def clean_resolutions(values):
     if not isinstance(values, list) or not 5 <= len(values) <= 10:
-        raise ValueError("Écris entre 5 et 10 vœux.")
-    wishes = [clean_text(value, f"vœu {index}", 160) for index, value in enumerate(values, 1)]
-    return wishes
+        raise ValueError("Écris entre 5 et 10 résolutions.")
+    return [
+        clean_text(value, f"résolution {index}", 160)
+        for index, value in enumerate(values, 1)
+    ]
 
 
-def generate_message(first_name, last_name, wishes, database, rng=RANDOM):
+def resolution_category(value):
+    normalized = normalize_name(value)
+    for category, keywords in RESOLUTION_KEYWORDS.items():
+        if any(normalize_name(keyword) in normalized for keyword in keywords):
+            return category
+    return "general"
+
+
+def generate_message(first_name, last_name, resolutions, database, rng=RANDOM):
     first_name = clean_text(first_name, "prénom", 50)
     last_name = clean_text(last_name, "nom", 50)
-    wishes = clean_wishes(wishes)
+    resolutions = clean_resolutions(resolutions)
     database = Path(database)
     database.parent.mkdir(parents=True, exist_ok=True)
 
@@ -237,14 +351,7 @@ def generate_message(first_name, last_name, wishes, database, rng=RANDOM):
             "CREATE TABLE IF NOT EXISTS site_state (key TEXT PRIMARY KEY, value INTEGER NOT NULL)"
         )
         connection.execute("BEGIN IMMEDIATE")
-        previous_animation = connection.execute(
-            "SELECT value FROM site_state WHERE key = 'last_animation'"
-        ).fetchone()
-        previous_animation = previous_animation[0] if previous_animation else None
-        available_animations = [
-            index for index in range(len(ANIMATIONS)) if index != previous_animation
-        ]
-        animation_index = rng.choice(available_animations)
+        selected_animation = choose_animation(connection, rng)
 
         for _ in range(100):
             selection = (
@@ -252,9 +359,22 @@ def generate_message(first_name, last_name, wishes, database, rng=RANDOM):
                 rng.randrange(len(TRANSITIONS)),
                 rng.randrange(len(ENCOURAGEMENTS)),
                 rng.randrange(len(GENERAL_CLOSINGS)),
+                rng.randrange(len(LONG_INTROS)),
             )
+            card_selections = []
+            for resolution in resolutions:
+                category = resolution_category(resolution)
+                suggestions = RESOLUTION_SUGGESTIONS[category]
+                card_selections.append(
+                    (
+                        category,
+                        rng.randrange(len(suggestions)),
+                        rng.randrange(len(RESOLUTION_REFLECTIONS)),
+                    )
+                )
+            signature_components = (selection, card_selections)
             signature = hashlib.sha256(
-                json.dumps(selection, separators=(",", ":")).encode("ascii")
+                json.dumps(signature_components, separators=(",", ":")).encode("ascii")
             ).hexdigest()
             cursor = connection.execute(
                 "INSERT OR IGNORE INTO issued_variations VALUES (?)",
@@ -264,12 +384,6 @@ def generate_message(first_name, last_name, wishes, database, rng=RANDOM):
                 break
         else:
             raise MessageLimitReached
-
-        connection.execute(
-            "INSERT INTO site_state(key, value) VALUES ('last_animation', ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (animation_index,),
-        )
 
     normalized_first = normalize_name(first_name)
     closing = SPECIAL_CLOSINGS.get(normalized_first)
@@ -281,24 +395,51 @@ def generate_message(first_name, last_name, wishes, database, rng=RANDOM):
     opening = OPENINGS[selection[0]].format(first=first_name, last=last_name)
     transition = TRANSITIONS[selection[1]]
     encouragement = ENCOURAGEMENTS[selection[2]]
-    message = "\n\n".join(
+    long_intro = LONG_INTROS[selection[4]]
+    cards = []
+    message_parts = [
+        opening,
+        long_intro,
+        f"{transition} voici les résolutions que tu as choisies :",
+    ]
+    for index, (resolution, selected) in enumerate(zip(resolutions, card_selections), 1):
+        category, suggestion_index, reflection_index = selected
+        suggestion = RESOLUTION_SUGGESTIONS[category][suggestion_index]
+        reflection = RESOLUTION_REFLECTIONS[reflection_index]
+        cards.append(
+            {
+                "resolution": resolution,
+                "reflection": reflection,
+                "suggestion": suggestion,
+            }
+        )
+        message_parts.extend(
+            (
+                f"Résolution {index} : {resolution}",
+                reflection,
+                f"Une idée pour avancer : {suggestion}",
+            )
+        )
+    message_parts.extend(
         (
-            opening,
-            f"{transition} je te souhaite :",
-            *[f"• {wish}" for wish in wishes],
-            f"{encouragement[0].upper()}{encouragement[1:]}",
+            encouragement,
             closing,
+            "Je te souhaite de prendre soin de toi, de croire en tes projets et de savourer "
+            "les étapes qui t'en rapprochent. Si le chemin change, tu pourras toujours "
+            "réajuster tes résolutions et recommencer avec la même valeur et le même courage.",
             "Avec toute mon amitié,\nHervé SEKAMANA",
         )
     )
+    message = "\n\n".join(message_parts)
     return {
         "name": first_name,
-        "intro": f"{transition} je te souhaite :",
-        "wishes": wishes,
+        "intro": long_intro,
+        "transition": transition,
+        "resolutions": cards,
         "encouragement": encouragement,
         "ending": closing,
         "message": message,
-        "animation": ANIMATIONS[animation_index],
+        "animation": selected_animation,
     }
 
 

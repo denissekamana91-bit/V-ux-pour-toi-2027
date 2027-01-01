@@ -18,13 +18,13 @@ function showPanel(id) {
 }
 
 function updateWishCount() {
-  const count = wishFields.querySelectorAll("textarea[name='wish']").length;
+  const count = wishFields.querySelectorAll("textarea[name='resolution']").length;
   wishCount.textContent = `${count} sur 10`;
   addWishButton.hidden = count >= 10;
 }
 
 function addWishField() {
-  const count = wishFields.querySelectorAll("textarea[name='wish']").length;
+  const count = wishFields.querySelectorAll("textarea[name='resolution']").length;
   if (count >= 10) return;
 
   const next = count + 1;
@@ -33,19 +33,19 @@ function addWishField() {
 
   const label = document.createElement("label");
   label.htmlFor = `wish-${next}`;
-  label.textContent = `Vœu ${next}`;
+  label.textContent = `Résolution ${next}`;
 
   const textarea = document.createElement("textarea");
   textarea.id = `wish-${next}`;
-  textarea.name = "wish";
+  textarea.name = "resolution";
   textarea.maxLength = 160;
-  textarea.placeholder = "Un autre souhait qui te ressemble…";
+  textarea.placeholder = "Une autre résolution qui te ressemble…";
   textarea.required = true;
 
   const remove = document.createElement("button");
   remove.className = "remove-wish";
   remove.type = "button";
-  remove.setAttribute("aria-label", `Retirer le vœu ${next}`);
+  remove.setAttribute("aria-label", `Retirer la résolution ${next}`);
   remove.textContent = "×";
   remove.addEventListener("click", () => {
     row.remove();
@@ -62,12 +62,12 @@ function renumberWishFields() {
   const rows = [...wishFields.querySelectorAll(".wish-row")];
   rows.forEach((row, index) => {
     const number = index + 1;
-    row.querySelector("label").textContent = `Vœu ${number}`;
+    row.querySelector("label").textContent = `Résolution ${number}`;
     row.querySelector("label").htmlFor = `wish-${number}`;
     const textarea = row.querySelector("textarea");
     textarea.id = `wish-${number}`;
     const remove = row.querySelector(".remove-wish");
-    if (remove) remove.setAttribute("aria-label", `Retirer le vœu ${number}`);
+    if (remove) remove.setAttribute("aria-label", `Retirer la résolution ${number}`);
   });
   updateWishCount();
 }
@@ -194,14 +194,148 @@ function celebrate(animation) {
   animationFrame = requestAnimationFrame(draw);
 }
 
+function startFireworks() {
+  if (reduceMotion.matches) return () => {};
+  const canvas = document.querySelector("#celebration");
+  const context = canvas.getContext("2d");
+  let particles = [];
+  let frame;
+  let burstTimer;
+  let mode = "fireworks";
+  let ending = "";
+  let started = 0;
+  const colors = ["#e6c991", "#fff3d4", "#a9c5b5", "#d9b6c8", "#d4d9f0"];
+
+  function resize() {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = window.innerWidth * ratio;
+    canvas.height = window.innerHeight * ratio;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  function burst(x, y, count = 64) {
+    for (let index = 0; index < count; index += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 0.6 + Math.random() * 2.4;
+      particles.push({
+        x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        life: mode === "ending" ? 145 + Math.random() * 95 : 60 + Math.random() * 45,
+        size: 1 + Math.random() * 2.4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        angle: Math.random() * Math.PI * 2
+      });
+    }
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function draw(now) {
+    context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    const elapsed = now - started;
+    particles = particles.filter(particle => particle.life > 0);
+    for (const particle of particles) {
+      particle.x += particle.vx;
+      particle.y += particle.vy;
+      particle.life -= 1;
+      particle.vy += mode === "fireworks" || ending === "petals" ? 0.012 : 0;
+      context.globalAlpha = Math.min(1, particle.life / 24) * (mode === "ending" ? Math.max(0, 1 - elapsed / 7000) : 0.72);
+      context.fillStyle = particle.color;
+      context.strokeStyle = particle.color;
+
+      if (mode === "fireworks" || ending === "sparkle" || ending === "rings") {
+        context.beginPath();
+        context.arc(particle.x, particle.y, ending === "rings" ? (now / 48 + particle.size) % 42 : particle.size, 0, Math.PI * 2);
+        if (ending === "rings") context.stroke();
+        else context.fill();
+      } else if (ending === "comets" || ending === "meteors") {
+        context.lineWidth = particle.size * 0.8;
+        context.beginPath();
+        context.moveTo(particle.x, particle.y);
+        context.lineTo(particle.x - particle.vx * 9, particle.y - particle.vy * 7);
+        context.stroke();
+      } else {
+        context.save();
+        context.translate(particle.x, particle.y);
+        context.rotate(particle.angle);
+        if (ending === "petals") {
+          context.beginPath();
+          context.ellipse(0, 0, particle.size * 1.8, particle.size * 0.8, 0, 0, Math.PI * 2);
+          context.fill();
+        } else if (ending === "stars") {
+          starPath(context, 0, 0, particle.size * 2.3);
+          context.fill();
+        } else {
+          context.shadowBlur = ending === "fireflies" ? 18 : 28;
+          context.shadowColor = particle.color;
+          context.beginPath();
+          context.arc(0, 0, particle.size * 1.5, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+      }
+    }
+    context.globalAlpha = 1;
+
+    if (mode === "ending" && (elapsed > 7000 || particles.length === 0)) {
+      frame = null;
+      context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      return;
+    }
+    frame = particles.length ? requestAnimationFrame(draw) : null;
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  burstTimer = window.setInterval(() => {
+    if (mode !== "fireworks") return;
+    burst(window.innerWidth * (0.18 + Math.random() * 0.64), window.innerHeight * (0.12 + Math.random() * 0.43));
+  }, 1080);
+  burst(window.innerWidth * 0.33, window.innerHeight * 0.28);
+  burst(window.innerWidth * 0.68, window.innerHeight * 0.2);
+  burst(window.innerWidth * 0.51, window.innerHeight * 0.36, 44);
+
+  return effect => {
+    window.clearInterval(burstTimer);
+    mode = "ending";
+    ending = effect;
+    started = performance.now();
+    particles = [];
+    if (effect === "rings") {
+      for (let index = 0; index < 12; index += 1) {
+        particles.push({
+          x: window.innerWidth * (0.15 + index * 0.065),
+          y: window.innerHeight * 0.48,
+          vx: 0, vy: 0, life: 150, size: 8 + index * 2,
+          color: colors[index % colors.length], angle: 0
+        });
+      }
+    } else {
+      burst(window.innerWidth * 0.5, window.innerHeight * 0.42, 105);
+      if (effect === "comets") {
+        for (const particle of particles) {
+          particle.vx = (Math.random() - 0.5) * 1.8;
+          particle.vy = -1.5 - Math.random() * 2.5;
+        }
+      } else if (effect === "meteors") {
+        for (const particle of particles) {
+          particle.vx = 2 + Math.random() * 2;
+          particle.vy = 1.2 + Math.random() * 2.1;
+        }
+      }
+    }
+    if (!frame) frame = requestAnimationFrame(draw);
+  };
+}
+
+const playEndingAnimation = startFireworks();
+
 form.addEventListener("submit", async event => {
   event.preventDefault();
   error.textContent = "";
-  const wishes = [...wishFields.querySelectorAll("textarea[name='wish']")]
+  const resolutions = [...wishFields.querySelectorAll("textarea[name='resolution']")]
     .map(field => field.value.trim())
     .filter(Boolean);
-  if (wishes.length < 5 || wishes.length > 10) {
-    error.textContent = "Écris entre 5 et 10 vœux avant de continuer.";
+  if (resolutions.length < 5 || resolutions.length > 10) {
+    error.textContent = "Écris entre 5 et 10 résolutions avant de continuer.";
     return;
   }
 
@@ -209,13 +343,13 @@ form.addEventListener("submit", async event => {
   submitButton.textContent = "Je prépare ton message…";
 
   try {
-    const response = await fetch("/api/wishes", {
+    const response = await fetch("/api/resolutions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         firstName: form.elements.firstName.value,
         lastName: form.elements.lastName.value,
-        wishes
+        resolutions
       })
     });
     const result = await response.json();
@@ -225,16 +359,40 @@ form.addEventListener("submit", async event => {
     document.querySelector("#result-name").textContent = result.name;
     document.querySelector("#result-intro").textContent = result.intro;
     document.querySelector("#result-ending").textContent = result.ending;
-    const list = document.querySelector("#wish-list");
-    list.replaceChildren(...result.wishes.map(wish => {
-      const item = document.createElement("li");
-      item.textContent = wish;
-      return item;
+    document.querySelector("#final-encouragement").textContent = result.encouragement;
+    const list = document.querySelector("#resolution-cards");
+    list.replaceChildren(...result.resolutions.map((entry, index) => {
+      const card = document.createElement("article");
+      card.className = "resolution-card";
+      card.dataset.motion = result.animation.card;
+      card.style.setProperty("--card-delay", `${index * 125}ms`);
+
+      const number = document.createElement("span");
+      number.className = "resolution-number";
+      number.textContent = `RÉSOLUTION ${String(index + 1).padStart(2, "0")}`;
+
+      const title = document.createElement("h2");
+      title.textContent = entry.resolution;
+
+      const reflection = document.createElement("p");
+      reflection.className = "resolution-reflection";
+      reflection.textContent = entry.reflection;
+
+      const suggestion = document.createElement("p");
+      suggestion.className = "resolution-suggestion";
+      const suggestionLabel = document.createElement("span");
+      suggestionLabel.textContent = "UNE PETITE PISTE";
+      const suggestionText = document.createElement("span");
+      suggestionText.textContent = entry.suggestion;
+      suggestion.append(suggestionLabel, suggestionText);
+
+      card.append(number, title, reflection, suggestion);
+      return card;
     }));
     document.querySelector("#copy-status").textContent = "";
-    document.body.dataset.animation = result.animation;
+    document.body.dataset.animation = result.animation.id;
     showPanel("result-panel");
-    celebrate(result.animation);
+    playEndingAnimation(result.animation.ending);
   } catch (requestError) {
     error.textContent = requestError.message || "Une erreur est survenue. Réessaie dans un instant.";
   } finally {
