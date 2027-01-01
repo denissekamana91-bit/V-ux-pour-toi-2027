@@ -79,20 +79,22 @@ class SiteHandler(BaseHTTPRequestHandler):
                 payload.get("resolutions"),
                 DATABASE,
             )
-            generated_closing = generate_closing(
-                result["name"],
-                [card["resolution"] for card in result["resolutions"]],
-            )
-            result["message"] = result["message"].replace(result["ending"], generated_closing, 1)
-            result["ending"] = generated_closing
+            try:
+                generated_closing = generate_closing(
+                    result["name"],
+                    [card["resolution"] for card in result["resolutions"]],
+                )
+            except GeminiError as error:
+                # Le mot composé par texte.py reste en place.
+                print(f"Gemini indisponible, texte local utilisé : {error}")
+            else:
+                result["message"] = result["message"].replace(result["ending"], generated_closing, 1)
+                result["ending"] = generated_closing
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
             return
         except TextMessageLimitReached:
             self.send_json(503, {"error": "Toutes les combinaisons de lettres ont été utilisées."})
-            return
-        except GeminiError as error:
-            self.send_json(503, {"error": str(error)})
             return
         self.send_json(200, result)
 
