@@ -459,3 +459,29 @@ body[data-animation="soft-glow"] .letter { animation: warm-glow 3.6s ease-in-out
   .resolution-trail .trail-node { opacity: 1; }
   .envelope-flap, .envelope-letter-preview { transition-duration: 0.01ms; }
 }
+
+/* ---- Effets phares ---- */
+#starfield { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.page { position: relative; z-index: 1; }
+h1 em {
+  background: linear-gradient(100deg, var(--gold) 20%, #fff8e6 40%, #d9b6c8 55%, var(--gold) 80%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 5s linear infinite;
+}
+@keyframes shimmer { to { background-position: -250% 0; } }
+.button { position: relative; overflow: hidden; }
+.button::after, .resolution-card::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 244 212 / 28%) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.button::after { animation: sweep 3.8s ease-in-out infinite; }
+.resolution-card { position: relative; overflow: hidden; }
+.resolution-card::after { animation: sweep 1.3s ease-out calc(var(--card-delay, 0ms) + 600ms) 1; }
+@keyframes sweep { 55%, 100% { transform: translateX(120%); } }
+.resolution-trail { filter: drop-shadow(0 0 5px var(--gold)); }
+.envelope:not(.is-open) { animation: hover-float 3.2s ease-in-out infinite; }
+.envelope:not(.is-open) .envelope-seal { animation: seal-glow 1.8s ease-in-out infinite alternate; }
+@keyframes hover-float { 50% { translate: 0 -9px; filter: drop-shadow(0 14px 22px rgb(230 201 145 / 35%)); } }
+@keyframes seal-glow { to { box-shadow: 0 0 22px 7px rgb(230 201 145 / 70%); } }
+@media (prefers-reduced-motion: reduce) { h1 em, .button::after, .resolution-card::after, .envelope, .envelope-seal { animation: none !important; } }
