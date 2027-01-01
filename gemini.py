@@ -2,11 +2,13 @@
 
 import json
 import os
+import random
 import re
-import socket
 import threading
+import time
 import unicodedata
-from urllib.error import HTTPError, URLError
+from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -14,6 +16,9 @@ from urllib.request import Request, urlopen
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
 MODEL_CACHE = None
 MODEL_CACHE_LOCK = threading.Lock()
+TOTAL_BUDGET = 20  # secondes avant de passer au texte local
+REQUEST_TIMEOUT = 9
+ROUNDS = 3
 
 
 class GeminiError(Exception):
@@ -56,26 +61,23 @@ def _list_flash_models(api_key):
     return sorted(candidates, key=rank)
 
 
-def _available_flash_model(api_key):
+def _candidate_models(api_key, preferred=None):
+    """Jusqu'à trois modèles : le préféré, le meilleur Flash et un Flash-Lite."""
     global MODEL_CACHE
     with MODEL_CACHE_LOCK:
-        if MODEL_CACHE:
-            return MODEL_CACHE
-        try:
-            candidates = _list_flash_models(api_key)
-        except HTTPError as error:
-            raise GeminiError(_http_error_message(error.code)) from error
-        except (URLError, TimeoutError, socket.timeout) as error:
-            raise GeminiError("La liste des modèles Gemini est inaccessible. Réessaie dans un instant.") from error
-        except (UnicodeDecodeError, json.JSONDecodeError, AttributeError) as error:
-            raise GeminiError("Google n'a pas renvoyé sa liste de modèles Gemini. Réessaie.") from error
-        if not candidates:
-            raise GeminiError(
-                "Google n'a annoncé aucun modèle Flash compatible avec cette clé. "
-                "Vérifie l'accès Gemini du projet associé."
-            )
-        MODEL_CACHE = candidates[0]
-        return MODEL_CACHE
+        if not MODEL_CACHE:
+            try:
+                MODEL_CACHE = _list_flash_models(api_key)
+            except (OSError, HTTPException, ValueError, AttributeError) as error:
+                if not preferred:
+                    raise GeminiError("La liste des modèles Gemini est inaccessible.") from error
+        available = list(MODEL_CACHE or [])
+    lite = [name for name in available if "lite" in name.casefold()]
+    ordered = [preferred] + available[:1] + lite[:1] + available[1:]
+    models = list(dict.fromkeys(name for name in ordered if name))[:3]
+    if not models:
+        raise GeminiError("Aucun modèle Flash compatible avec cette clé.")
+    return models
 
 
 def _http_error_message(status):
@@ -183,80 +185,77 @@ def generate_closing(first_name, resolutions, api_key=None, model=None):
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.85,
-                "maxOutputTokens": 512,
+                "maxOutputTokens": 2048,
                 "responseMimeType": "text/plain",
             },
         }
     ).encode("utf-8")
-    if model is None:
-        model = _available_flash_model(api_key)
+    # Le modèle configuré est essayé d'abord ; la liste n'est demandée qu'au besoin.
+    models = [model] if model else _candidate_models(api_key)
+    expanded = not model
+    short_answers = 0
+    deadline = time.monotonic() + TOTAL_BUDGET
+    last_error = "Gemini est momentanément inaccessible."
 
-    def generate_with(selected_model, body=request_body):
-        endpoint = (
-            f"{API_ROOT}/models/{quote(selected_model, safe='')}:generateContent"
-        )
-        request = Request(
-            endpoint,
-            data=body,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            method="POST",
-        )
-        return _request_json(request)
-
-    try:
-        payload = generate_with(model)
-    except HTTPError as error:
-        if error.code != 404:
-            raise GeminiError(_http_error_message(error.code)) from error
-        with MODEL_CACHE_LOCK:
-            MODEL_CACHE = None
-        replacement_model = _available_flash_model(api_key)
-        if replacement_model == model:
-            raise GeminiError(_http_error_message(error.code)) from error
-        model = replacement_model
-        try:
-            payload = generate_with(model)
-        except HTTPError as retry_error:
-            raise GeminiError(_http_error_message(retry_error.code)) from retry_error
-        except (URLError, TimeoutError, socket.timeout) as retry_error:
-            raise GeminiError("Gemini est momentanément inaccessible. Réessaie dans un instant.") from retry_error
-        except (UnicodeDecodeError, json.JSONDecodeError) as retry_error:
-            raise GeminiError("Gemini a renvoyé une réponse illisible. Réessaie dans un instant.") from retry_error
-    except (URLError, TimeoutError, socket.timeout) as error:
-        raise GeminiError("Gemini est momentanément inaccessible. Réessaie dans un instant.") from error
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise GeminiError("Gemini a renvoyé une réponse illisible. Réessaie dans un instant.") from error
-
-    closing = _extract_closing(payload)
-    if closing is None:
-        retry_body = json.dumps(
-            {
-                "contents": [{
-                    "parts": [{
-                        "text": prompt
-                        + "\nIMPORTANT : ta dernière réponse était trop courte ou coupée. "
-                        "Réécris maintenant un paragraphe complet de 4 à 6 phrases."
-                    }]
-                }],
-                "generationConfig": {
-                    "temperature": 0.75,
-                    "maxOutputTokens": 512,
-                    "responseMimeType": "text/plain",
-                },
-            }
-        ).encode("utf-8")
-        try:
-            retry_payload = generate_with(model, retry_body)
-        except HTTPError as error:
-            raise GeminiError(_http_error_message(error.code)) from error
-        except (URLError, TimeoutError, socket.timeout) as error:
-            raise GeminiError("Gemini est momentanément inaccessible. Réessaie dans un instant.") from error
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise GeminiError("Gemini a renvoyé une réponse illisible. Réessaie dans un instant.") from error
-        closing = _extract_closing(retry_payload)
-        if closing is None:
-            raise GeminiError(
-                "Gemini a répondu trop brièvement même après une nouvelle tentative. "
-                "Réessaie dans un instant."
+    for round_number in range(ROUNDS):
+        for selected_model in list(models):
+            remaining = deadline - time.monotonic()
+            if remaining < 1:
+                raise GeminiError(last_error)
+            request = Request(
+                f"{API_ROOT}/models/{quote(selected_model, safe='')}:generateContent",
+                data=request_body,
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                method="POST",
             )
-    return closing
+            try:
+                payload = _request_json(request, timeout=min(REQUEST_TIMEOUT, remaining))
+                closing = _extract_closing(payload)
+                if closing:
+                    return closing
+                last_error = "Gemini a répondu trop brièvement."
+                short_answers += 1
+                request_body = json.dumps({
+                    "contents": [{"parts": [{"text": prompt + (
+                        "\nIMPORTANT : ta dernière réponse était trop courte ou coupée. "
+                        "Réécris maintenant un paragraphe complet de 4 à 6 phrases."
+                    )}]}],
+                    "generationConfig": {
+                        "temperature": 0.75,
+                        "maxOutputTokens": 2048,
+                        "responseMimeType": "text/plain",
+                    },
+                }).encode("utf-8")
+            except HTTPError as error:
+                last_error = _http_error_message(error.code)
+                if error.code in (400, 401, 403):
+                    raise GeminiError(last_error) from error
+                if error.code == 404:
+                    models.remove(selected_model)
+                    with MODEL_CACHE_LOCK:
+                        MODEL_CACHE = None
+            except (OSError, HTTPException, ValueError):
+                last_error = "Gemini est momentanément inaccessible."
+            except GeminiError as error:
+                last_error = str(error)
+        # Une première réponse courte est redemandée au même modèle.
+        if not expanded and short_answers != 1:
+            # Après un premier échec, on ajoute les modèles de secours.
+            expanded = True
+            try:
+                others = _candidate_models(api_key)
+            except GeminiError:
+                others = []
+            models = list(dict.fromkeys(models + others))
+            if round_number == 0 and others:
+                continue
+        if not models:
+            break
+        # Pause croissante (environ 1 s puis 2 s) avant un nouveau tour.
+        if short_answers == 1 and not expanded:
+            continue
+        pause = 2 ** round_number + random.random()
+        if round_number == ROUNDS - 1 or time.monotonic() + pause >= deadline:
+            break
+        time.sleep(pause)
+    raise GeminiError(last_error)
