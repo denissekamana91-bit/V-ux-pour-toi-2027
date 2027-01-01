@@ -298,7 +298,12 @@ function startFireworks() {
   }
 
   function draw(now) {
-    context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    // Fondu progressif : chaque particule laisse une traînée lumineuse.
+    context.globalCompositeOperation = "destination-out";
+    context.globalAlpha = 0.22;
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, window.innerWidth, window.innerHeight);
+    context.globalCompositeOperation = "lighter";
     const elapsed = now - started;
     particles = particles.filter(particle => particle.life > 0);
     for (const particle of particles) {
@@ -350,6 +355,7 @@ function startFireworks() {
       return;
     }
     frame = particles.length ? requestAnimationFrame(draw) : null;
+    if (!frame) context.clearRect(0, 0, window.innerWidth, window.innerHeight);
   }
 
   window.addEventListener("resize", resize);
@@ -509,3 +515,56 @@ document.querySelector("#copy-button").addEventListener("click", async () => {
 });
 
 updateWishCount();
+
+// Ciel étoilé scintillant avec étoiles filantes.
+function startStarfield() {
+  if (reduceMotion.matches) return;
+  const canvas = document.createElement("canvas");
+  canvas.id = "starfield";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.prepend(canvas);
+  const context = canvas.getContext("2d");
+  const stars = Array.from({ length: 120 }, () => ({
+    x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 1.4, phase: Math.random() * 6.28
+  }));
+  let shooting = null;
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  function draw(now) {
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#fff4d8";
+    for (const star of stars) {
+      context.globalAlpha = 0.25 + 0.65 * Math.abs(Math.sin(now / 900 + star.phase));
+      context.beginPath();
+      context.arc(star.x * canvas.width, star.y * canvas.height, star.r, 0, 6.29);
+      context.fill();
+    }
+    if (!shooting && Math.random() < 0.006) {
+      shooting = { x: Math.random() * canvas.width * 0.7, y: Math.random() * canvas.height * 0.4, life: 50 };
+    }
+    if (shooting) {
+      shooting.x += 9;
+      shooting.y += 4;
+      shooting.life -= 1;
+      const tail = context.createLinearGradient(shooting.x - 90, shooting.y - 40, shooting.x, shooting.y);
+      tail.addColorStop(0, "transparent");
+      tail.addColorStop(1, "#fff4d8");
+      context.globalAlpha = shooting.life / 50;
+      context.strokeStyle = tail;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(shooting.x - 90, shooting.y - 40);
+      context.lineTo(shooting.x, shooting.y);
+      context.stroke();
+      if (shooting.life <= 0) shooting = null;
+    }
+    requestAnimationFrame(draw);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(draw);
+}
+
+startStarfield();
