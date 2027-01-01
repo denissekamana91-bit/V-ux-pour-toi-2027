@@ -8,6 +8,7 @@
     <title>Mes résolutions pour 2027 — Hervé SEKAMANA</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/site.css">
+    <link rel="stylesheet" href="/static/film.css">
   </head>
   <body>
     <canvas id="celebration" aria-hidden="true"></canvas>
@@ -59,7 +60,7 @@
               </div>
               <button class="add-wish" id="add-wish-button" type="button">Ajouter une résolution</button>
             </section>
-            <p class="privacy-note">Ton prénom et tes résolutions sont envoyés à Gemini pour rédiger le mot de fin. Ils ne sont pas enregistrés par ce site.</p>
+            <p class="privacy-note">Ton prénom et tes résolutions sont envoyés à Gemini pour rédiger ta lettre. Ils ne sont pas enregistrés par ce site.</p>
             <p class="error" id="form-error" role="alert"></p>
             <button class="button" id="submit-button" type="submit">Créer ma lettre personnalisée</button>
           </form>
@@ -70,8 +71,6 @@
           <p class="overline">UNE LETTRE PERSONNELLE</p>
           <p class="to-line">Pour <span id="result-name"></span></p>
           <h1 class="result-title">Tes résolutions,<br><em>et la suite.</em></h1>
-          <p class="result-intro" id="result-intro"></p>
-          <p class="final-encouragement" id="final-encouragement"></p>
           <div class="resolution-flow" id="resolution-flow">
             <svg class="resolution-trail" id="resolution-trail" aria-hidden="true"></svg>
             <div class="resolution-cards" id="resolution-cards"></div>
@@ -87,6 +86,8 @@
               <span class="envelope-action">Ouvrir mon enveloppe</span>
             </button>
             <div class="envelope-letter" id="envelope-letter" hidden>
+              <p class="result-intro" id="result-intro"></p>
+          <p class="final-encouragement" id="final-encouragement"></p>
               <div class="closing">
                 <span class="closing-label">Et un mot de ma part</span>
                 <p id="result-ending"></p>
@@ -105,6 +106,7 @@
         <span>2027 <span class="footer-dot">·</span> Hervé SEKAMANA</span>
       </footer>
     </main>
+    <script src="/static/film.js" defer></script>
     <script src="/static/site.js" defer></script>
   </body>
 </html>
